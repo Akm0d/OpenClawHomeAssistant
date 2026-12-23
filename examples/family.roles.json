@@ -1,0 +1,92 @@
+{
+  "gateway": {
+    "roles": {
+      "default": "unassigned",
+      "definitions": {
+        "unassigned": {
+          "sessions": {
+            "others": "none"
+          },
+          "agents": [],
+          "scopes": []
+        },
+        "member-1": {
+          "sessions": {
+            "others": "none"
+          },
+          "agents": [
+            "guest"
+          ],
+          "scopes": [
+            "operator.sessions.read",
+            "operator.sessions.write"
+          ]
+        },
+        "member-2": {
+          "sessions": {
+            "others": "none"
+          },
+          "agents": [
+            "guest"
+          ],
+          "scopes": [
+            "operator.sessions.read",
+            "operator.sessions.write"
+          ]
+        },
+        "member-3": {
+          "sessions": {
+            "others": "none"
+          },
+          "agents": [
+            "guest"
+          ],
+          "scopes": [
+            "operator.sessions.read",
+            "operator.sessions.write"
+          ]
+        },
+        "member-4": {
+          "sessions": {
+            "others": "none"
+          },
+          "agents": [
+            "guest"
+          ],
+          "scopes": [
+            "operator.sessions.read",
+            "operator.sessions.write"
+          ]
+        },
+        "member-5": {
+          "sessions": {
+            "others": "none"
+          },
+          "agents": [
+            "guest"
+          ],
+          "scopes": [
+            "operator.sessions.read",
+            "operator.sessions.write"
+          ]
+        }
+      }
+    }
+  },
+  "agents": {
+    "list": [
+      {
+        "id": "guest",
+        "name": "Guest",
+        "tools": {
+          "deny": [
+            "*"
+          ]
+        }
+      }
+    ]
+  },
+  "session": {
+    "dmScope": "per-account-channel-peer"
+  }
+}
