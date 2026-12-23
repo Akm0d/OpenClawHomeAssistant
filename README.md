@@ -1,3 +1,13 @@
+# OpenClaw Home for Home Assistant
+
+Add `https://github.com/Akm0d/OpenClawHomeAssistant` to the Home Assistant app store repositories and choose **OpenClaw Home**. Follow the [owner setup and household enrollment guide](openclaw_home/DOCS.md).
+
+This fork tracks the versioned official OpenClaw container. The app adds one ingress proxy and a startup configuration script. It requires an HTTPS Home Assistant origin and a Supervisor that forwards user IDs and groups. No shared token, host ports, SSH, or bundled terminal are required.
+
+The older **OpenClaw Assistant** remains available for existing installs. Its npm pin is frozen in this fork. Its data and instructions below are separate from OpenClaw Home.
+
+---
+
 # OpenClaw Assistant – Home Assistant App/Add-on
 
 ## [Join our Discord Server!](https://discord.gg/xeHeKu9jYp)
@@ -50,3 +60,4 @@ This repository contains a Home Assistant add-on that runs **OpenClaw** inside *
 
 If you find this useful and you want to bring me a coffee to make more useful things, or support the project, use the link below:
 - https://revolut.me/vanyo6dhw
+

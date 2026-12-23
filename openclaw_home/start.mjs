@@ -80,10 +80,8 @@ async function main() {
   }
   writeFileSync("/tmp/ha-nginx/nginx.conf",nginx);
   chownSync("/tmp/ha-nginx/nginx.conf",33,33);
-  const proxy = spawn('/usr/sbin/nginx',['-c','/tmp/ha-nginx/nginx.conf'],{
     uid:33,gid:33,env,stdio:'inherit'
   });
-  process.setgroups([]);
   process.setgid(1000);
   process.setuid(1000);
   mkdirSync(dir,{recursive:true});
