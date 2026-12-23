@@ -13,3 +13,34 @@ const ui = await request({});
 assert.equal(ui.status,200);
 assert.match(await ui.text(),/openclaw/i);
 console.log('Ingress owner, unknown user, group, origin, path and UI checks passed');
+
+// Exercise the actual OpenClaw handshake behind the proxy, without a shared secret.
+import WebSocket from 'ws';
+const ws = new WebSocket('ws://home:8099/',{headers});
+const deadline = setTimeout(()=>{throw Error('Gateway handshake timed out')},15000);
+let authenticated = false;
+ws.on('message',raw=>{
+  const msg = JSON.parse(raw);
+  if (msg.event==='connect.challenge') {
+    ws.send(JSON.stringify({type:'req',id:'login',method:'connect',params:{
+      minProtocol:4,maxProtocol:4,client:{id:'openclaw-control-ui',version:'test',platform:'linux',mode:'webchat'},
+      role:'operator',scopes:['operator.admin'],caps:[]
+    }}));
+  }
+  if (msg.id==='login') {
+    assert.ok(msg.ok,msg.error?.message);
+    assert.equal(msg.payload.type,'hello-ok');
+    ws.send(JSON.stringify({type:'req',id:'list',method:'users.list',params:{}}));
+  }
+  if (msg.id==='list') {
+    assert.ok(msg.ok,msg.error?.message);
+    assert.ok(JSON.stringify(msg.payload).includes('ha-'+'a'.repeat(32)+'@home.invalid'));
+    authenticated=true;
+    ws.close();
+  }
+});
+ws.on('close',()=>{
+  clearTimeout(deadline);
+  assert.ok(authenticated);
+  console.log('Verified the owner profile through the Control UI WebSocket');
+});
