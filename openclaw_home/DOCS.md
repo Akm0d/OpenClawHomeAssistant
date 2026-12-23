@@ -24,4 +24,8 @@ Only Supervisor at 172.30.32.2 is admitted. The proxy rebuilds identity and scop
 
 The app owns its Gateway ingress, authentication, terminal, DM scope and Guest tool settings on each start. Other settings, roles, channels and state live under /data/home. Use the UI for changes and keep the configuration strict JSON. A missing model, stale Supervisor or incompatible UI can prevent chat. Back up the app including data before upgrades and restore the app and data together on rollback.
 
-The repository checks stable OpenClaw releases every six hours. It tests the official image before publishing an app version. Enable automatic updates for this app in HA separately. The original Assistant app is frozen on its previous pin in this fork.
+## Version numbers
+
+In `3000.2026.12.17`, **3000** is the wrapper generation and **2026.12.17** is the OpenClaw version. For a wrapper release, increment only the generation in config.yaml and record the change in CHANGELOG.md. The updater preserves that generation. A new image for the same version adds a build number such as `.2`. The next upstream version starts without the build suffix.
+
+After a merge affecting the app or updater, and hourly at minute 17, GitHub Actions checks the official stable container. It pins the multi-architecture digest, checks the ARM64 manifest, and tests the amd64 image and identity handoff before publishing. The old pin stays in place if a check fails. Actions schedules can be delayed. Enable automatic updates for OpenClaw Home in HA separately. The original Assistant app remains frozen in this fork.
