@@ -1,0 +1,23 @@
+name: OpenClaw Home
+slug: openclaw_home
+version: "1.0.0"
+description: Official OpenClaw with individual Home Assistant ingress sign-in
+url: https://github.com/Akm0d/OpenClawHomeAssistant
+arch: [amd64, aarch64]
+startup: application
+boot: auto
+init: false
+ingress: true
+ingress_port: 8099
+ingress_stream: true
+panel_admin: false
+panel_icon: mdi:robot
+options:
+  owner_id: ""
+  ha_origin: ""
+  member_ids: []
+schema:
+  owner_id: str
+  ha_origin: str
+  member_ids:
+    - str

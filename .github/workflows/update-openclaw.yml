@@ -5,7 +5,8 @@ on:
   workflow_dispatch: {}
   pull_request:
     paths:
-      - "openclaw_assistant/**"
+      - "openclaw_home/**"
+      - "tests/**"
       - ".github/workflows/update-openclaw.yml"
       - ".github/scripts/update_openclaw.py"
 
@@ -22,7 +23,7 @@ jobs:
     outputs:
       version: ${{ steps.release.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Check release and update pins
@@ -37,16 +38,16 @@ jobs:
           fi
       - name: Build and check bundled CLI
         if: github.event_name == 'pull_request' || steps.release.outputs.version != ''
-        working-directory: openclaw_assistant
+        working-directory: openclaw_home
         run: |
           set -euo pipefail
           git diff --check
-          base=$(awk '$1=="amd64:" {print $2}' build.yaml)
-          addon=$(awk '$1=="version:" {gsub(/"/,"",$2);print $2}' config.yaml)
-          test -n "$base" && test -n "$addon"
-          docker build --pull --build-arg BUILD_FROM="$base" --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION="$addon" -t openclaw-check .
-          expected=$(grep -oE 'openclaw@[0-9.]+' Dockerfile | cut -d@ -f2)
-          docker run --rm --network none --entrypoint openclaw openclaw-check --version | grep -F "$expected"
+          node --test ../tests/home.test.mjs
+          image=$(awk '$1=="FROM"{print $2}' Dockerfile)
+          docker buildx imagetools inspect "$image" | grep -F 'linux/arm64'
+          docker build --pull -t openclaw-check .
+          docker run --rm --network none --entrypoint openclaw openclaw-check --version | grep -F "${image##*:}"
+          bash ../tests/smoke.sh
   publish:
     needs: validate
     if: github.repository == 'Akm0d/OpenClawHomeAssistant' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.validate.outputs.version != ''
@@ -54,7 +55,7 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Commit only the verified release
         env:
           VERSION: ${{ needs.validate.outputs.version }}
@@ -63,6 +64,6 @@ jobs:
           python3 .github/scripts/update_openclaw.py "v$VERSION"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add openclaw_assistant/{CHANGELOG.md,Dockerfile,config.yaml}
+          git add openclaw_home/{CHANGELOG.md,Dockerfile,config.yaml}
           git commit -m "Update OpenClaw to $VERSION"
           git push origin HEAD:refs/heads/main
