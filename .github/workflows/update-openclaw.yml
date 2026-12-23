@@ -1,8 +1,14 @@
 name: Update stable OpenClaw
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - "openclaw_home/**"
+      - ".github/workflows/update-openclaw.yml"
+      - ".github/scripts/update_openclaw.py"
   pull_request:
     paths:
       - "openclaw_home/**"
@@ -22,31 +28,49 @@ jobs:
     timeout-minutes: 60
     outputs:
       version: ${{ steps.release.outputs.version }}
+      digest: ${{ steps.release.outputs.digest }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check release and update pins
+      - name: Resolve the official stable multi-architecture image
         id: release
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            python3 .github/scripts/update_openclaw.py --check
-          else
-            tag=$(curl -fsSL --retry 3 https://api.github.com/repos/openclaw/openclaw/releases/latest | jq -er 'select(.draft==false and .prerelease==false) | .tag_name')
-            python3 .github/scripts/update_openclaw.py "$tag" >> "$GITHUB_OUTPUT"
+          python3 .github/scripts/update_openclaw.py
+          repo=ghcr.io/openclaw/openclaw
+          digest=$(docker buildx imagetools inspect "$repo:latest" | awk '$1=="Digest:" {print $2}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "Stable image index $digest"
+          if grep -Fq "@$digest" openclaw_home/Dockerfile; then
+            echo "Already on the stable container"
+            exit 0
           fi
-      - name: Build and check bundled CLI
+          cli=$(docker run --rm --network none --user node --entrypoint openclaw "$repo@$digest" --version)
+          echo "$cli"
+          [[ "$cli" =~ ^OpenClaw[[:space:]]([0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2})([[:space:]]|$) ]]
+          version=${BASH_REMATCH[1]}
+          # A PR must test its own committed pin. Main checks for an update on merge.
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            python3 .github/scripts/update_openclaw.py --image "$version" "$digest"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test the version contract and the exact pinned image
         if: github.event_name == 'pull_request' || steps.release.outputs.version != ''
-        working-directory: openclaw_home
         run: |
           set -euo pipefail
           git diff --check
-          node --test ../tests/home.test.mjs
+          python3 -m pip install --quiet awesomeversion==25.8.0
+          python3 -m unittest discover -s tests -p test_release.py -v
+          node --test tests/home.test.mjs
+          cd openclaw_home
           image=$(awk '$1=="FROM"{print $2}' Dockerfile)
           docker buildx imagetools inspect "$image" | grep -F 'linux/arm64'
           docker build --pull -t openclaw-check .
-          docker run --rm --network none --entrypoint openclaw openclaw-check --version | grep -F "${image##*:}"
+          tag=${image%@*}
+          cli=$(docker run --rm --network none --user node --entrypoint openclaw openclaw-check --version)
+          [[ "$(awk '{print $2}' <<< "$cli")" == "${tag##*:}" ]]
           bash ../tests/smoke.sh
   publish:
     needs: validate
@@ -59,11 +83,12 @@ jobs:
       - name: Commit only the verified release
         env:
           VERSION: ${{ needs.validate.outputs.version }}
+          DIGEST: ${{ needs.validate.outputs.digest }}
         run: |
           set -euo pipefail
-          python3 .github/scripts/update_openclaw.py "v$VERSION"
+          python3 .github/scripts/update_openclaw.py --image "$VERSION" "$DIGEST"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add openclaw_home/{CHANGELOG.md,Dockerfile,config.yaml}
-          git commit -m "Update OpenClaw to $VERSION"
+          git commit -m "Update OpenClaw to $VERSION ($DIGEST)"
           git push origin HEAD:refs/heads/main
