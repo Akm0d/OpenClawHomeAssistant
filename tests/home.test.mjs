@@ -13,7 +13,7 @@ test('bootstrap admits only one HA administrator',()=>{
   assert.ok(!nginx.includes(owner+':0 '));
   assert.ok(!nginx.includes('@PREFIX@'));
   assert.equal(config.gateway.terminal.enabled,false);
-  assert.deepEqual(config.agents.list[0].tools.deny,['*']);
+  assert.deepEqual(config.agents.entries.guest.tools.deny,['*']);
   assert.equal(config.gateway.auth.trustedProxy.allowUsers.length,1);
 });
 test('reject ambiguous input and unsafe enrollment',()=>{
@@ -29,11 +29,11 @@ test('reject ambiguous input and unsafe enrollment',()=>{
 test('members have separate principals, unrelated state survives removal',()=>{
   const {config} = generate();
   config.gateway.roles.default = 'guest';
-  config.agents.list.push({id:'private'});
+  config.agents.entries.private = {name:'Private'};
   const next = generate({member_ids:[member]},config);
   assert.deepEqual(next.config.gateway.auth.identityScopes['ha-'+member+'@home.invalid'],
     ['operator.sessions.read','operator.sessions.write']);
   const removed = generate({},next.config);
-  assert.equal(removed.config.agents.list[1].id,'private');
+  assert.equal(removed.config.agents.entries.private.name,'Private');
   assert.ok(!JSON.stringify(removed).includes(member));
 });

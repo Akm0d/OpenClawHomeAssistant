@@ -28,12 +28,8 @@ export function prepare(options, prefix, config, template) {
       !Array.isArray(guest.scopes) || guest.scopes.some(s => !memberScopes.includes(s))))
     throw Error('Assign the owner role and enable the restricted guest default before enrolling members');
   const agents = config.agents ??= {};
-  agents.list ??= [];
-  let shared = agents.list.find(a => a.id === 'guest');
-  if (!shared) {
-    shared = {id:'guest', name:'Guest'};
-    agents.list.unshift(shared);
-  }
+  agents.entries ??= {};
+  const shared = agents.entries.guest ??= {name:'Guest'};
   shared.tools = {deny:['*']};
   shared.skills = [];
   config.session = {...config.session, dmScope:'per-account-channel-peer'};
@@ -92,10 +88,9 @@ async function main() {
   renameSync(tmp,file);
   const app = spawn(process.execPath,['/app/docker-entrypoint.mjs','node','/app/openclaw.mjs','gateway'],
     {env,stdio:'inherit'});
-  for (const child of [proxy,app]) child.once('exit',code=>{
-    for (const other of [proxy,app]) if (other !== child) other.kill('SIGTERM');
-    process.exitCode = code ?? 1;
-  });
+  // tini terminates the container when its main child exits. The two
+  // unprivileged services cannot signal each other across UID boundaries.
+  for (const child of [proxy,app]) child.once('exit',code=>process.exit(code ?? 1));
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) main().catch(error=>{
   console.error(error instanceof SyntaxError ? 'Invalid JSON configuration' : error.message);
