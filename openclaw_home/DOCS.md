@@ -26,6 +26,6 @@ The app owns its Gateway ingress, authentication, terminal, DM scope and Guest t
 
 ## Version numbers
 
-In `3000.2026.12.17`, **3000** is the wrapper generation and **2026.12.17** is the OpenClaw version. For a wrapper release, increment only the generation in config.yaml and record the change in CHANGELOG.md. The updater preserves that generation. A new image for the same version adds a build number such as `.2`. The next upstream version starts without the build suffix.
+In `3000.2026.12.18`, **3000** is the wrapper generation and **2026.12.18** is the OpenClaw version. For a wrapper release, increment only the generation in config.yaml and record the change in CHANGELOG.md. The updater preserves that generation. A new image for the same version adds a build number such as `.2`. The next upstream version starts without the build suffix.
 
 After a merge affecting the app or updater, and hourly at minute 17, GitHub Actions checks the official stable container. It pins the multi-architecture digest, checks the ARM64 manifest, and tests the amd64 image and identity handoff before publishing. The old pin stays in place if a check fails. Actions schedules can be delayed. Enable automatic updates for OpenClaw Home in HA separately. The original Assistant app remains frozen in this fork.
