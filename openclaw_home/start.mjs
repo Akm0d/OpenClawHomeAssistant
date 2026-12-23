@@ -21,7 +21,7 @@ export function prepare(options, prefix, config, template) {
   const roles = gateway.roles ??= {};
   const definitions = roles.definitions ??= {};
   definitions.guest ??= {sessions:{others:'none'}, agents:['guest'], scopes:memberScopes};
-  definitions.manager ??= {sessions:{others:'write'}, scopes:['operator.admin']};
+  definitions.manager ??= {agents:'*',sessions:{others:'write'}, scopes:['operator.admin']};
   const guest = definitions.guest;
   if (members.length && (roles.default !== 'guest' || guest.sessions?.others !== 'none' ||
       guest.agents?.length !== 1 || guest.agents[0] !== 'guest' ||
