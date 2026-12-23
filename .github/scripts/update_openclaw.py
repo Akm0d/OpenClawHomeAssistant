@@ -1,9 +1,9 @@
-"""Advance only the bundled stable OpenClaw package and HA package revision."""
+"""Advance only the bundled stable OpenClaw image and HA package revision."""
 import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2] / "openclaw_assistant"
+ROOT = Path(__file__).resolve().parents[2] / "openclaw_home"
 VERSION = r"[0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2}"
 
 
@@ -17,7 +17,7 @@ def single(pattern, data):
 def update(tag):
     docker, config, log = [ROOT / name for name in ("Dockerfile", "config.yaml", "CHANGELOG.md")]
     image, manifest, history = [path.read_text() for path in (docker, config, log)]
-    current = single(r"(?<=openclaw@)(" + VERSION + r")(?=\s)", image)[1]
+    current = single(r"^FROM ghcr\.io/openclaw/openclaw:(" + VERSION + r")$", image)[1]
     revision = single(r'^version: "([0-9]+\.[0-9]+\.)([0-9]+)"$', manifest)
     single(r"^# Changelog$", history)
     if tag == "--check":
@@ -29,7 +29,7 @@ def update(tag):
         return
     addon = revision[1] + str(int(revision[2]) + 1)
     note = f"# Changelog\n\n## {addon}\n\n- Bundle OpenClaw {version}."
-    docker.write_text(image.replace("openclaw@" + current, "openclaw@" + version, 1))
+    docker.write_text(image.replace("openclaw:" + current, "openclaw:" + version, 1))
     config.write_text(manifest.replace(revision[0], f'version: "{addon}"', 1))
     log.write_text(history.replace("# Changelog", note, 1))
     print(f"version={version}")
