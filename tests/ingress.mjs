@@ -21,6 +21,11 @@ if (member) {
   headers['x-remote-user-id']='b'.repeat(32);
   headers['x-remote-user-groups']='system-users';
 }
+const bootstrap = await fetch('http://home:8099/control-ui-config.json',{headers});
+assert.equal(bootstrap.status,200);
+const {serverBuildId,serverVersion,basePath} = await bootstrap.json();
+assert.ok(serverBuildId);
+assert.equal(basePath,headers['x-ingress-path']);
 const ws = new WebSocket('ws://home:8099/',{headers});
 const deadline = setTimeout(()=>{throw Error('Gateway handshake timed out')},15000);
 let authenticated = false;
@@ -28,7 +33,7 @@ ws.on('message',raw=>{
   const msg = JSON.parse(raw);
   if (msg.event==='connect.challenge') {
     ws.send(JSON.stringify({type:'req',id:'login',method:'connect',params:{
-      minProtocol:4,maxProtocol:4,client:{id:'openclaw-control-ui',version:'test',platform:'linux',mode:'webchat'},
+      minProtocol:4,maxProtocol:4,client:{id:'openclaw-control-ui',version:serverVersion,buildId:serverBuildId,platform:'linux',mode:'webchat'},
       role:'operator',scopes:['operator.admin','operator.sessions.read','operator.sessions.write'],caps:[]
     }}));
   }
