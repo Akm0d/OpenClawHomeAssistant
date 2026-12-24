@@ -13,6 +13,7 @@ const page = await landing.text();
 assert.match(page,/Open OpenClaw/);
 assert.ok(page.includes(headers['x-ingress-path'] + '/home-icon.png'));
 const icon = await fetch('http://home:8099/home-icon.png',{headers});
+assert.equal(icon.status,200);
 assert.equal(icon.headers.get('content-type'),'image/png');
 const ui = await request({});
 assert.equal(ui.status,200);
