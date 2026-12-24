@@ -1,5 +1,9 @@
 # Changelog
 
+## 3000.2026.12.19
+
+- Bundle OpenClaw 2026.12.19 (sha256:be0414d511de).
+
 ## 3000.2026.12.18
 
 - Start from the official OpenClaw 2026.12.18 image with a new isolated data directory.
