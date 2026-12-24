@@ -37,3 +37,26 @@ test('members have separate principals, unrelated state survives removal',()=>{
   assert.equal(removed.config.agents.entries.private.name,'Private');
   assert.ok(!JSON.stringify(removed).includes(member));
 });
+
+import {prepareStorage} from '../openclaw_home/start.mjs';
+import {chmodSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+
+test('private state survives restart with restrictive directory and file modes', t=>{
+  const root = mkdtempSync(tmpdir() + '/home-test-');
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const init = ()=>prepareStorage(root+'/home',process.getuid(),process.getgid());
+  const state = init()+'/state';
+  const db = state+'/openclaw.sqlite';
+  writeFileSync(db,'preserve');
+  chmodSync(db,0);
+  chmodSync(state,0);
+  init();
+  assert.equal(statSync(state).mode & 0o777,0o700);
+  assert.equal(statSync(db).mode & 0o777,0o600);
+  assert.equal(readFileSync(db,'utf8'),'preserve');
+  symlinkSync(db,db+'-wal');
+  assert.throws(init,/Unsafe database/);
+  symlinkSync(state,root+'/linked');
+  assert.throws(()=>prepareStorage(root+'/linked'),/real directory/);
+});

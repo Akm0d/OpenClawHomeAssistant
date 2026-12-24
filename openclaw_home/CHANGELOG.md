@@ -1,5 +1,10 @@
 # Changelog
 
+## 3001.2026.12.20
+
+- Prepare the private SQLite directory before gateway startup and repair existing database permissions in place.
+- Restore the app icon, logo, Info page and a branded ingress launch page.
+
 ## 3000.2026.12.20
 
 - Bundle OpenClaw 2026.12.20 (sha256:d6eae95692e0).
