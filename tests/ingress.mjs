@@ -9,7 +9,11 @@ for (const bad of [{'x-remote-user-groups':''},{'x-remote-user-id':'c'.repeat(32
   {'x-ingress-path':'/other'},{origin:'https://other.example'}])
   assert.equal((await request(bad)).status,403);
 const landing = await request({'sec-fetch-dest':'iframe'});
-assert.match(await landing.text(),/Open OpenClaw/);
+const page = await landing.text();
+assert.match(page,/Open OpenClaw/);
+assert.ok(page.includes(headers['x-ingress-path'] + '/home-icon.png'));
+const icon = await fetch('http://home:8099/home-icon.png',{headers});
+assert.equal(icon.headers.get('content-type'),'image/png');
 const ui = await request({});
 assert.equal(ui.status,200);
 assert.match(await ui.text(),/openclaw/i);

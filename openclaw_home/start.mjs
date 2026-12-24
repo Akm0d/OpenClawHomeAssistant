@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { chownSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, lstatSync, chownSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
@@ -54,6 +54,28 @@ export function prepare(options, prefix, config, template) {
   return {config, nginx};
 }
 
+// Run before either service starts. Never recursively chown a persisted workspace.
+export function prepareStorage(home, uid=1000, gid=1000) {
+  const dir = home + '/.openclaw';
+  const state = dir + '/state';
+  for (const path of [home, dir, state]) {
+    const entry = lstatSync(path,{throwIfNoEntry:false});
+    if (!entry) mkdirSync(path,{mode:0o700});
+    else if (!entry.isDirectory()) throw Error('Expected a real directory at ' + path);
+    chownSync(path,uid,gid);
+    chmodSync(path,0o700);
+  }
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    const path = state + '/openclaw.sqlite' + suffix;
+    const entry = lstatSync(path,{throwIfNoEntry:false});
+    if (!entry) continue;
+    if (!entry.isFile() || entry.nlink !== 1) throw Error('Unsafe database path ' + path);
+    chownSync(path,uid,gid);
+    chmodSync(path,0o600);
+  }
+  return dir;
+}
+
 async function main() {
   const options = json('/data/options.json');
   const response = await fetch('http://supervisor/addons/self/info', {
@@ -62,18 +84,18 @@ async function main() {
   });
   if (!response.ok) throw Error('Supervisor self-info failed: ' + response.status);
   const {data} = await response.json();
-  const dir = '/data/home/.openclaw';
+  process.umask(0o077);
+  const dir = prepareStorage('/data/home');
   const file = dir + '/openclaw.json';
-  const input = existsSync(file) ? json(file) : {};
+  const current = lstatSync(file,{throwIfNoEntry:false});
+  if (current && !current.isFile()) throw Error('Expected a regular OpenClaw config');
+  const input = current ? json(file) : {};
   const {config, nginx} = prepare(options, data.ingress_entry, input,
     readFileSync(new URL('./ingress.conf', import.meta.url),'utf8'));
   const env = {HOME:'/data/home', PATH:process.env.PATH, NODE_ENV:'production'};
-  process.umask(0o077);
-  // Root only creates mount points. Neither child inherits the Supervisor credential.
-  for (const [path,uid] of [['/data/home',1000],['/tmp/ha-nginx',33]]) {
-    mkdirSync(path,{recursive:true});
-    chownSync(path,uid,uid);
-  }
+  // Neither child inherits the Supervisor credential.
+  mkdirSync('/tmp/ha-nginx',{recursive:true});
+  chownSync('/tmp/ha-nginx',33,33);
   writeFileSync("/tmp/ha-nginx/nginx.conf",nginx);
   chownSync("/tmp/ha-nginx/nginx.conf",33,33);
   process.setgroups([]);
@@ -82,7 +104,10 @@ async function main() {
   });
   process.setgid(1000);
   process.setuid(1000);
-  mkdirSync(dir,{recursive:true});
+  const state = dir + '/state';
+  accessSync(state,constants.R_OK | constants.W_OK | constants.X_OK);
+  const db = state + '/openclaw.sqlite';
+  if (lstatSync(db,{throwIfNoEntry:false})) accessSync(db,constants.R_OK | constants.W_OK);
   const tmp = file + '.' + process.pid;
   writeFileSync(tmp,JSON.stringify(config,null,2)+'\n',{flag:'wx'});
   renameSync(tmp,file);

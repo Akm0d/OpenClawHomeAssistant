@@ -31,6 +31,9 @@ docker stop home
 docker run --rm --network none -v "$RUNNER_TEMP/ha:/data" --entrypoint node openclaw-check -e '
   const fs=require("node:fs");
   const path="/data/home/.openclaw/openclaw.json";
+  const state="/data/home/.openclaw/state";
+  fs.chownSync(state,0,0);
+  fs.chmodSync(state,0o700);
   const cfg=JSON.parse(fs.readFileSync(path));
   cfg.gateway.roles.default="guest";
   cfg.agents.entries.private={name:"Private"};
