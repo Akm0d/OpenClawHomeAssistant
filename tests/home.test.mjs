@@ -38,7 +38,7 @@ test('members have separate principals, unrelated state survives removal',()=>{
   assert.ok(!JSON.stringify(removed).includes(member));
 });
 
-import {prepareStorage} from '../openclaw_home/start.mjs';
+import {prepareStorage, verifyStorage} from '../openclaw_home/start.mjs';
 import {chmodSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 
@@ -59,4 +59,31 @@ test('private state survives restart with restrictive directory and file modes',
   assert.throws(init,/Unsafe database/);
   symlinkSync(state,root+'/linked');
   assert.throws(()=>prepareStorage(root+'/linked'),/real directory/);
+});
+
+test('client credential store and lock survive restricted permissions and restart', t=>{
+  const home = mkdtempSync(tmpdir() + '/client-test-');
+  t.after(()=>rmSync(home,{recursive:true,force:true}));
+  const init = ()=>prepareStorage(home,process.getuid(),process.getgid());
+  const client = init()+'/client';
+  const locks = client+'/tmp/openclaw-'+process.getuid();
+  const db = client+'/credentials.sqlite';
+  const files = [db,db+'-wal',db+'-shm',db+'-journal',locks+'/state.f32d91b2437d2662.lock'];
+  for (const file of files) writeFileSync(file,'preserve',{mode:0});
+  for (const path of [locks,client+'/tmp',client]) chmodSync(path,0);
+  assert.throws(()=>verifyStorage(home),{code:'EACCES'});
+  init();
+  verifyStorage(home);
+  init();
+  for (const path of [client,client+'/tmp',locks])
+    assert.equal(statSync(path).mode & 0o777,0o700);
+  for (const file of files) {
+    assert.equal(statSync(file).mode & 0o777,0o600);
+    assert.equal(readFileSync(file,'utf8'),'preserve');
+  }
+  symlinkSync(db,locks+'/state.abcdef.lock');
+  assert.throws(init,/Unsafe database/);
+  rmSync(locks,{recursive:true});
+  symlinkSync(home,locks);
+  assert.throws(init,/real directory/);
 });

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { accessSync, chmodSync, constants, lstatSync, chownSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, lstatSync, chownSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
@@ -54,19 +54,38 @@ export function prepare(options, prefix, config, template) {
   return {config, nginx};
 }
 
-// Run before either service starts. Never recursively chown a persisted workspace.
-export function prepareStorage(home, uid=1000, gid=1000) {
+// Only manage the two database trees. Leave workspaces and unrelated files alone.
+function storagePaths(home, uid) {
   const dir = home + '/.openclaw';
-  const state = dir + '/state';
-  for (const path of [home, dir, state]) {
+  const directories = [home,dir];
+  const databases = [];
+  const locks = [];
+  for (const [folder,name] of [['state','openclaw'],['client','credentials']]) {
+    const base = dir + '/' + folder;
+    const lockDir = base + '/tmp/openclaw-' + uid;
+    directories.push(base,base + '/tmp',lockDir);
+    locks.push(lockDir);
+    for (const suffix of ['', '-wal', '-shm', '-journal'])
+      databases.push(base + '/' + name + '.sqlite' + suffix);
+  }
+  return {dir,directories,databases,locks};
+}
+
+export function prepareStorage(home, uid=1000, gid=1000) {
+  const {dir,directories,databases,locks} = storagePaths(home,uid);
+  for (const path of directories) {
     const entry = lstatSync(path,{throwIfNoEntry:false});
     if (!entry) mkdirSync(path,{mode:0o700});
     else if (!entry.isDirectory()) throw Error('Expected a real directory at ' + path);
     chownSync(path,uid,gid);
     chmodSync(path,0o700);
   }
-  for (const suffix of ['', '-wal', '-shm', '-journal']) {
-    const path = state + '/openclaw.sqlite' + suffix;
+  // Keep the lock and its contents. Only OpenClaw decides whether it is stale.
+  for (const folder of locks) {
+    for (const name of readdirSync(folder))
+      if (/^state[.][a-f0-9]+[.]lock$/.test(name)) databases.push(folder + '/' + name);
+  }
+  for (const path of databases) {
     const entry = lstatSync(path,{throwIfNoEntry:false});
     if (!entry) continue;
     if (!entry.isFile() || entry.nlink !== 1) throw Error('Unsafe database path ' + path);
@@ -74,6 +93,14 @@ export function prepareStorage(home, uid=1000, gid=1000) {
     chmodSync(path,0o600);
   }
   return dir;
+}
+
+export function verifyStorage(home) {
+  const {directories,databases} = storagePaths(home,process.getuid());
+  for (const path of directories)
+    accessSync(path,constants.R_OK | constants.W_OK | constants.X_OK);
+  for (const path of databases)
+    if (lstatSync(path,{throwIfNoEntry:false})) accessSync(path,constants.R_OK | constants.W_OK);
 }
 
 async function main() {
@@ -104,10 +131,7 @@ async function main() {
   });
   process.setgid(1000);
   process.setuid(1000);
-  const state = dir + '/state';
-  accessSync(state,constants.R_OK | constants.W_OK | constants.X_OK);
-  const db = state + '/openclaw.sqlite';
-  if (lstatSync(db,{throwIfNoEntry:false})) accessSync(db,constants.R_OK | constants.W_OK);
+  verifyStorage(env.HOME);
   const tmp = file + '.' + process.pid;
   writeFileSync(tmp,JSON.stringify(config,null,2)+'\n',{flag:'wx'});
   renameSync(tmp,file);

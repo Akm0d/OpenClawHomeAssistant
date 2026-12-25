@@ -1,5 +1,9 @@
 # Changelog
 
+## 3002.2026.12.20
+
+- Repair private client credentials, SQLite sidecars and lock directories on startup. Preserve existing lock contents and check access as the gateway user.
+
 ## 3001.2026.12.20
 
 - Prepare the private SQLite directory before gateway startup and repair existing database permissions in place.
