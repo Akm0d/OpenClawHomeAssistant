@@ -13,7 +13,7 @@ ingress_stream: true
 ports:
   "18790/tcp": null
 ports_description:
-  "18790/tcp": "OpenClaw device WebSocket (private TLS proxy only)"
+  "18790/tcp": "OpenClaw device WebSocket (TLS proxy required)"
 panel_admin: false
 panel_icon: mdi:robot
 options:

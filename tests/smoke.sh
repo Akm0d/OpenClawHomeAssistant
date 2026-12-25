@@ -8,14 +8,25 @@ cleanup() {
   docker network rm ha-test || true
 }
 trap cleanup EXIT
-docker run -d --name supervisor --network ha-test --ip 172.30.32.2 \
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost \
+  -keyout "$RUNNER_TEMP/phone.key" -out "$RUNNER_TEMP/phone.crt" 2>/dev/null
+docker run -d -v "$RUNNER_TEMP/phone.key:/phone.key:ro" -v "$RUNNER_TEMP/phone.crt:/phone.crt:ro" --name supervisor --network ha-test --ip 172.30.32.2 \
   --entrypoint node openclaw-check -e '
+  const fs=require("node:fs");
+  require("node:tls").createServer({key:fs.readFileSync("/phone.key"),cert:fs.readFileSync("/phone.crt")},socket=>{
+    const backend=require("node:net").connect(18790,"home");
+    socket.on("error",()=>backend.destroy());
+    backend.on("error",()=>socket.destroy());
+    socket.pipe(backend).pipe(socket);
+  }).listen(8443);
   let first=true;
   require("node:http").createServer((req,res)=>res.end(JSON.stringify({
     data:{network:{"18790/tcp":first ? (first=false,18789) : null},ingress_entry:"/api/hassio_ingress/test"}
   }))).listen(80)'
 mkdir -p "$RUNNER_TEMP/ha"
 echo '{"ha_origin":"https://ha.example","owner_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","member_ids":[]}' > "$RUNNER_TEMP/ha/options.json"
+mkdir -p "$RUNNER_TEMP/ha/home/.openclaw"
+echo '{"gateway":{"publicOrigin":"https://devices.example"},"mcp":{"servers":{"ha_household_assist":{"enabled":true,"auth":"oauth","oauth":{"identity":"per-requester"}}}}}' > "$RUNNER_TEMP/ha/home/.openclaw/openclaw.json"
 docker run -d --name home --network ha-test -e SUPERVISOR_TOKEN=test \
   -v "$RUNNER_TEMP/ha:/data" openclaw-check
 check_ingress() {

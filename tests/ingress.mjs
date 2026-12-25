@@ -60,11 +60,11 @@ ws.on('message',async raw=>{
   if (msg.id==='list' && !member) {
     assert.ok(msg.ok,msg.error?.message);
     assert.ok(JSON.stringify(msg.payload).includes('ha-'+'a'.repeat(32)+'@home.invalid'));
-    ws.send(JSON.stringify({type:'req',id:'setup',method:'device.pair.setupCode',params:{publicUrl:'wss://devices.example',bootstrapProfile:'node'}}));
+    ws.send(JSON.stringify({type:'req',id:'setup',method:'device.pair.setupCode',params:{publicUrl:'wss://devices.example',bootstrapProfile:'limited'}}));
   }
   if (msg.id==='setup') {
     assert.ok(msg.ok,msg.error?.message);
-    assert.equal(msg.payload.access,'node');
+    assert.equal(msg.payload.access,'limited');
     const {bootstrapToken} = JSON.parse(Buffer.from(msg.payload.setupCode,'base64url'));
     await checkDevices(bootstrapToken);
     authenticated=true;
@@ -77,17 +77,21 @@ ws.on('close',()=>{
   console.log(member ? 'Member restricted to Guest' : 'Verified owner profile');
 });
 
+import {readFileSync} from 'node:fs';
 import {generateKeyPairSync,createHash,sign} from 'node:crypto';
 async function checkDevices(bootstrapToken) {
   const url = 'http://home:18790/';
   assert.equal((await fetch(url)).status,426);
   for (const path of ['healthz','control-ui-config.json','v1/responses','?token=test'])
     assert.equal((await fetch(url+path)).status,404);
+  const metadata = await (await fetch(url+'.well-known/ha-assist-client.json')).json();
+  assert.deepEqual(metadata.redirect_uris,['https://devices.example/oauth/mcp/callback']);
+  assert.equal((await fetch(url+'oauth/mcp/callback')).status,400);
   const {publicKey,privateKey} = generateKeyPairSync('ed25519');
   const key = publicKey.export({type:'spki',format:'der'}).subarray(-32);
   const id = createHash('sha256').update(key).digest('hex');
-  const connect = (auth,extra={})=>new Promise((resolve,reject)=>{
-    const socket = new WebSocket('ws://home:18790/',{headers:extra});
+  const connect = (auth,extra={},role='node',scopes=[])=>new Promise((resolve,reject)=>{
+    const socket = new WebSocket('wss://localhost:8443/',{headers:extra,ca:readFileSync('/phone.crt')});
     socket.on('error',reject);
     socket.on('close',()=>reject(Error('Device connection closed before login')));
     socket.on('message',raw=>{
@@ -95,11 +99,11 @@ async function checkDevices(bootstrapToken) {
       if (msg.event==='connect.challenge') {
         const {nonce,ts:signedAt} = msg.payload;
         const token = auth.bootstrapToken ?? auth.deviceToken ?? '';
-        const data = ['v3',id,'node-host','node','node','',signedAt,token,nonce,'linux',''].join('|');
+        const client = {id:'openclaw-android',version:serverVersion,platform:'android',deviceFamily:'Android',mode:role==='node'?'node':'ui'};
+        const data = ['v3',id,client.id,client.mode,role,scopes.join(','),signedAt,token,nonce,'android','android'].join('|');
         const signature = sign(null,Buffer.from(data),privateKey).toString('base64url');
         socket.send(JSON.stringify({type:'req',id:'node',method:'connect',params:{
-          minProtocol:4,maxProtocol:4,client:{id:'node-host',version:serverVersion,platform:'linux',mode:'node'},
-          role:'node',scopes:[],caps:[],auth,device:{id,publicKey:key.toString('base64url'),nonce,signedAt,signature}
+          minProtocol:4,maxProtocol:4,client,role,scopes,caps:[],auth,device:{id,publicKey:key.toString('base64url'),nonce,signedAt,signature}
         }}));
       }
       if (msg.id==='node') { resolve(msg); socket.close(); }
@@ -122,5 +126,11 @@ async function checkDevices(bootstrapToken) {
   const again = await connect({deviceToken});
   assert.ok(again.ok,again.error?.message);
   assert.equal(again.payload.auth.role,'node');
-  console.log('Verified device pairing and reconnect without HA identity');
+  const operator = first.payload.auth.deviceTokens?.find(t=>t.role==='operator');
+  assert.ok(operator);
+  assert.ok(!operator.scopes.includes('operator.admin'));
+  const chat = await connect({deviceToken:operator.deviceToken ?? operator.token},{},'operator',operator.scopes);
+  assert.ok(chat.ok,chat.error?.message);
+  assert.ok(!chat.payload.auth.scopes.includes('operator.admin'));
+  console.log('Verified Android protocol pairing, node reconnect and limited operator over TLS');
 }

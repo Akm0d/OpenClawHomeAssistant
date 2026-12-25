@@ -51,8 +51,34 @@ export function prepare(options, prefix, config, template, network) {
     for (const admin of [0,1]) users.push(id + ':' + admin + ' ' + principal(id) + ';');
   const port = network?.['18790/tcp'];
   const enabled = /^[1-9][0-9]{0,4}$/.test(String(port)) && Number(port) <= 65535;
+  // Reserve one managed definition. Never fall back to a shared HA account.
+  const mcp = config.mcp ??= {};
+  const servers = mcp.servers ??= {};
+  const name = 'ha_household_assist';
+  const previous = servers[name];
+  if (previous && (previous.auth !== 'oauth' || previous.oauth?.identity !== 'per-requester' ||
+      previous.command || previous.headers || previous.oauth.authProfileId))
+    throw Error('Resolve conflicting ha_household_assist credentials before starting');
+  const external = gateway.publicOrigin;
+  const active = previous?.enabled === true && enabled && !!external;
+  if (active && (!/^https:\/\/[a-zA-Z0-9.-]+(:[0-9]+)?$/.test(external) ||
+      new URL(external).origin !== external || external === origin))
+    throw Error('Use a separate HTTPS gateway.publicOrigin for device sign-in');
+  const metadata = '/.well-known/ha-assist-client.json';
+  const callback = '/oauth/mcp/callback';
+  servers[name] = {
+    enabled:active, url:origin+'/api/mcp/assist',
+    transport:'streamable-http', auth:'oauth',
+    oauth:{identity:'per-requester', ...(active ? {
+      clientMetadataUrl:external+metadata, redirectUrl:external+callback
+    } : {})},
+    ...(previous?.toolFilter ? {toolFilter:previous.toolFilter} : {})
+  };
+  if (previous?.enabled && !active) console.warn('HA tools disabled: configure the device port and gateway.publicOrigin');
   const nginx = template
-    .replace('@DEVICES@',enabled ? 'include /opt/home/devices.conf;' : '')
+    .replace('@DEVICES@',enabled ? readFileSync(new URL('./devices.conf',import.meta.url),'utf8') : '')
+    .replace('@OAUTH@',active ? readFileSync(new URL('./oauth.conf',import.meta.url),'utf8')
+      .replaceAll('@EXTERNAL@',external).replace('@PUBLIC_HOST@',new URL(external).host) : '')
     .replace('@USERS@',users.join('\n    ')).replace('@OWNER@',principal(owner))
     .replaceAll('@ORIGIN@',origin).replaceAll('@PREFIX@',prefix).replace('@HOST@',new URL(origin).host);
   return {config, nginx};
