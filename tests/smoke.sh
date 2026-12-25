@@ -8,7 +8,7 @@ cleanup() {
   docker network rm ha-test || true
 }
 trap cleanup EXIT
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost \
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost,DNS:ha.example \
   -keyout "$RUNNER_TEMP/phone.key" -out "$RUNNER_TEMP/phone.crt" 2>/dev/null
 docker run -d -v "$RUNNER_TEMP/phone.key:/phone.key:ro" -v "$RUNNER_TEMP/phone.crt:/phone.crt:ro" --name supervisor --network ha-test --ip 172.30.32.2 \
   --entrypoint node openclaw-check -e '

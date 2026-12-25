@@ -1,10 +1,15 @@
 import {chromium} from 'playwright-core';
+import {readFileSync} from 'node:fs';
+import {createHash,X509Certificate} from 'node:crypto';
+// Trust only this run's temporary key, including for service worker scripts.
+const cert = new X509Certificate(readFileSync(process.env.RUNNER_TEMP+'/phone.crt'));
+const pin = createHash('sha256').update(cert.publicKey.export({format:'der',type:'spki'})).digest('base64');
 const browser = await chromium.launch({
   channel:'chrome',
-  args:['--host-resolver-rules=MAP ha.example 172.30.32.2','--no-proxy-server']
+  args:['--host-resolver-rules=MAP ha.example 172.30.32.2','--no-proxy-server','--ignore-certificate-errors-spki-list='+pin]
 });
 try {
-  const context = await browser.newContext({ignoreHTTPSErrors:true});
+  const context = await browser.newContext();
   await context.route('**/*',route => new URL(route.request().url()).hostname === 'ha.example'
     ? route.continue() : route.abort());
   await context.addInitScript(()=>{
