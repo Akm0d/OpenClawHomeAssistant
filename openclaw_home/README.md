@@ -16,4 +16,4 @@ Always launch from Home Assistant. Keep the ingress URL private.
 
 ## Native devices
 
-An optional WebSocket port is available under **Network**. Leave it blank unless you have a private TLS proxy. See **Documentation** for pairing and Tailscale Serve.
+An optional WebSocket port is available under **Network**. Leave it blank unless you have a dedicated TLS proxy. See **Documentation** for Android pairing, Tailscale Funnel and per-user HA authorization.

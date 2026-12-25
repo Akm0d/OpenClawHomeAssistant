@@ -18,17 +18,25 @@ Create an individual role by copying Guest, then allow that person's agent along
 
 Shared speakers do not identify the speaker. Never use the owner login as a voice credential. This app has no external API port for Assist. No Alexa or messaging service is provisioned automatically.
 
-## Optional device WebSocket
+## Android and other native clients
 
-Leave **Network → 18790/tcp** blank unless you need native clients. The listener is off until Supervisor reports a host port and the app restarts. The gateway remains on container loopback 18789. Never publish ingress 8099.
+The separate **Network → 18790/tcp** port is off by default. The gateway stays on container loopback 18789. Never expose Supervisor ingress 8099. Only enable the port after restricting the plaintext backend to a TLS proxy. A host port can be reachable from the LAN.
 
-1. Restrict access to the backend first. A Home Assistant host port can listen on LAN interfaces too. Use a firewall or private network to limit reachability to the TLS proxy. If you cannot restrict it, leave the port disabled.
-2. Map container 18790/tcp to an unused Hearth port such as 18789 and restart. It accepts plaintext WebSocket upgrades only at `/`. HTTP pages, REST APIs and browser Origin requests are blocked. Client identity headers are discarded.
-3. Terminate TLS with a private WebSocket-capable proxy. For Tailscale Serve running on the same host network as Hearth, first check `tailscale serve status`. With 8443 unused and the host port reachable on loopback, use `tailscale serve --bg --https=8443 http://127.0.0.1:18789`. Limit tailnet access to intended clients. Do not use Funnel. An isolated Tailscale container has its own loopback and needs a different route. Never replace an existing HTTPS service.
-4. In the owner Control UI, use the device pairing flow with the external address `wss://<hearth-tailnet-name>:8443/`. Select node-only access for a node if available. The underlying owner RPC is `device.pair.setupCode` with `publicUrl` and `bootstrapProfile: "node"`. Keep setup codes private. Verify the device and requested role before approving any pending request. Confirm a reconnect using the issued device credential. An HA login alone grants no access here.
-5. To disable, remove the dedicated proxy route, clear the host port and restart. Revoke paired devices separately. Verify the old URL no longer connects.
+1. Map 18790/tcp to an unused host port such as 18789 and restart. Check both `tailscale serve status` and `tailscale funnel status` on the proxy host. Preserve existing services. Confirm the proxy can actually reach the backend. A separate container may have its own loopback.
+2. For phones without a VPN, use a dedicated public HTTPS listener. Example for a same-network-namespace proxy with unused 8443 and a verified loopback backend is `tailscale funnel --bg --https=8443 http://127.0.0.1:18789`. This makes the listener reachable from the Internet. For private tailnet access use Serve instead. Never forward the HA UI, an ingress URL or an HA identity header.
+3. Use the device pairing flow as an administrator. Set the public URL to `wss://<hearth-tailnet-name>:8443/`. Select **node** for node features only or **limited** for native chat as well. The owner RPC is `device.pair.setupCode` with `publicUrl` and `bootstrapProfile`. Avoid the HTTPS full-access default. Even limited credentials include sensitive scopes. Give a phone only its own setup code and verify the resulting profile. A setup code is a secret. Do not put it in logs or messages.
+4. Test over cellular with Wi-Fi and Tailscale off. Verify pairing, chat, reconnect after restart and revocation. Run this again with household roles enabled. Unbound credentials may be refused under role enforcement. Never issue one owner's credentials to another user.
+5. Remove only the dedicated proxy route to stop public access. Clear the port mapping and restart to disable the backend. Revoke paired devices separately.
 
-This listener accepts native OpenClaw WebSocket credentials, including existing authorized clients. It does not enforce a node-only role. Restrict it to trusted networks. Keep browser users on HA ingress.
+The root WebSocket rejects browser origins and strips HTTP identity. The listener accepts valid OpenClaw device credentials, including existing privileged credentials. Shared handshake and connection limits reduce bursts but cannot prevent denial of service. Keep the browser UI on HA ingress.
+
+## Optional household controls
+
+Enable Home Assistant's Model Context Protocol Server and review the entities exposed to Assist. In OpenClaw configure `gateway.publicOrigin` to the dedicated HTTPS device origin, e.g. `https://<hearth-tailnet-name>:8443`. Enable the managed `ha_household_assist` server in Settings → MCP, then restart the app. Without the mapping and public origin the server is disabled at startup. The proxy serves OAuth client metadata and forwards only GET requests for the native MCP callback with state. Keep callback query strings out of proxy logs.
+
+This server uses `ha_origin` plus `/api/mcp/assist` with requester-specific OAuth. It offers HA Device control, which can change exposed devices. Use a separate personal agent with only the necessary tools. Guest has none. Each person needs to authorize their own HA account from a private session. Ingress sign-in does not authorize tools. The HA account selected at consent may differ from the ingress account. Never use an administrator session for someone else's consent.
+
+Before enrollment test with two independent accounts and a harmless test entity. Verify the correct HA user in the activity log, denied access, separate session history, no credentials for an unlinked requester and revocation after restart. Do not assume dashboard visibility restricts API access. Disable the server and revoke HA grants if any check fails.
 
 ## Boundaries and updates
 
