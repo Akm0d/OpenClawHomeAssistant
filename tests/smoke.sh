@@ -38,6 +38,12 @@ done
 docker exec -e MEMBER="$1" -i supervisor node --input-type=module < ../tests/ingress.mjs
  }
 check_ingress no
+docker cp ../tests/browser.conf supervisor:/tmp/browser.conf
+docker exec supervisor /usr/sbin/nginx -c /tmp/browser.conf
+mkdir -p "$RUNNER_TEMP/ha-browser"
+cp ../tests/browser.mjs "$RUNNER_TEMP/ha-browser/"
+npm install --prefix "$RUNNER_TEMP/ha-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+node "$RUNNER_TEMP/ha-browser/browser.mjs"
 # Reopen persisted settings with a second agent and the default role enabled.
 docker stop home
 docker run --rm --network none -v "$RUNNER_TEMP/ha:/data" --entrypoint node openclaw-check -e '
