@@ -42,7 +42,7 @@ export function prepare(options, prefix, config, template, network) {
       userHeader:'x-forwarded-user', allowLoopback:true, allowUsers:Object.keys(identityScopes),
       deviceAutoApprove:{enabled:true, scopes:memberScopes}
     }},
-    controlUi:{enabled:true, basePath:prefix, allowedOrigins:[origin]},
+    controlUi:{enabled:true, basePath:prefix+'/ui', allowedOrigins:[origin]},
     terminal:{enabled:false}
   });
 
