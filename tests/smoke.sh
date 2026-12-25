@@ -31,9 +31,18 @@ docker stop home
 docker run --rm --network none -v "$RUNNER_TEMP/ha:/data" --entrypoint node openclaw-check -e '
   const fs=require("node:fs");
   const path="/data/home/.openclaw/openclaw.json";
-  const state="/data/home/.openclaw/state";
-  fs.chownSync(state,0,0);
-  fs.chmodSync(state,0o700);
+  const dir="/data/home/.openclaw";
+  for (const name of ["state","client"]) {
+    const base=dir+"/"+name;
+    const tmp=base+"/tmp/openclaw-1000";
+    fs.mkdirSync(tmp,{recursive:true});
+    for (const folder of [base,base+"/tmp",tmp]) {
+      fs.chownSync(folder,0,0);
+      fs.chmodSync(folder,0o700);
+    }
+  }
+  const db=dir+"/client/credentials.sqlite";
+  if (fs.existsSync(db)) fs.chownSync(db,0,0);
   const cfg=JSON.parse(fs.readFileSync(path));
   cfg.gateway.roles.default="guest";
   cfg.agents.entries.private={name:"Private"};
