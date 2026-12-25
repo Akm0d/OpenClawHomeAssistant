@@ -10,8 +10,9 @@ cleanup() {
 trap cleanup EXIT
 docker run -d --name supervisor --network ha-test --ip 172.30.32.2 \
   --entrypoint node openclaw-check -e '
+  let first=true;
   require("node:http").createServer((req,res)=>res.end(JSON.stringify({
-    data:{ingress_entry:"/api/hassio_ingress/test"}
+    data:{network:{"18790/tcp":first ? (first=false,18789) : null},ingress_entry:"/api/hassio_ingress/test"}
   }))).listen(80)'
 mkdir -p "$RUNNER_TEMP/ha"
 echo '{"ha_origin":"https://ha.example","owner_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","member_ids":[]}' > "$RUNNER_TEMP/ha/options.json"
@@ -52,3 +53,8 @@ docker run --rm --network none -v "$RUNNER_TEMP/ha:/data" --entrypoint node open
   fs.writeFileSync("/data/options.json",JSON.stringify(opts));'
 docker start home
 check_ingress yes
+docker exec supervisor node -e '
+  const s=require("node:net").connect(18790,"home");
+  s.setTimeout(4000,()=>process.exit(1));
+  s.on("connect",()=>process.exit(1));
+  s.on("error",e=>process.exit(+(e.code!=="ECONNREFUSED")));'

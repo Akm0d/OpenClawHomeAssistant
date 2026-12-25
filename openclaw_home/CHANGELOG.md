@@ -1,5 +1,9 @@
 # Changelog
 
+## 3003.2026.12.20
+
+- Add an optional WebSocket listener for paired devices. Assign a host port in Network and restart to enable it. Browser access stays on Home Assistant ingress.
+
 ## 3002.2026.12.20
 
 - Repair private client credentials, SQLite sidecars and lock directories on startup. Preserve existing lock contents and check access as the gateway user.

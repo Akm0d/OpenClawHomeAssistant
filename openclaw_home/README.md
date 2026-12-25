@@ -13,3 +13,7 @@ Open your own OpenClaw workspace with your Home Assistant account. Home Assistan
 Back up the app, assign yourself **Manager**, then set **Guest** as the default. Reconnect and verify your access before enrolling others. See **Documentation** for the household access checks.
 
 Always launch from Home Assistant. Keep the ingress URL private.
+
+## Native devices
+
+An optional WebSocket port is available under **Network**. Leave it blank unless you have a private TLS proxy. See **Documentation** for pairing and Tailscale Serve.

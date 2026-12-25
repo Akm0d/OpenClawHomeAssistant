@@ -87,3 +87,13 @@ test('client credential store and lock survive restricted permissions and restar
   symlinkSync(home,locks);
   assert.throws(init,/real directory/);
 });
+
+test('only a mapped device port enables the separate listener',()=>{
+  for (const port of [undefined,null,0,'',false,'bad',65536,18789,'443']) {
+    const {nginx,config} = prepare(options,prefix,{},template,{'18790/tcp':port});
+    assert.equal(nginx.includes('include /opt/home/devices.conf;'),port===18789 || port==='443');
+    assert.equal(config.gateway.bind,'loopback');
+    assert.equal(config.gateway.auth.mode,'trusted-proxy');
+  }
+  assert.ok(!generate().nginx.includes('devices.conf'));
+});

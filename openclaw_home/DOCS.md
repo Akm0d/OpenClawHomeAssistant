@@ -1,6 +1,6 @@
 # OpenClaw Home
 
-Install **OpenClaw Home** from the [fork](https://github.com/Akm0d/OpenClawHomeAssistant). The original **OpenClaw Assistant** is a separate installation. The new app starts fresh, does not import credentials and has no host ports or web terminal. Leave the previous app stopped if you would otherwise connect two bots to the same account.
+Install **OpenClaw Home** from the [fork](https://github.com/Akm0d/OpenClawHomeAssistant). The original **OpenClaw Assistant** is a separate installation. The new app starts fresh, does not import credentials and has no host ports enabled by default and no web terminal. Leave the previous app stopped if you would otherwise connect two bots to the same account.
 
 ## Owner setup
 
@@ -18,9 +18,21 @@ Create an individual role by copying Guest, then allow that person's agent along
 
 Shared speakers do not identify the speaker. Never use the owner login as a voice credential. This app has no external API port for Assist. No Alexa or messaging service is provisioned automatically.
 
+## Optional device WebSocket
+
+Leave **Network → 18790/tcp** blank unless you need native clients. The listener is off until Supervisor reports a host port and the app restarts. The gateway remains on container loopback 18789. Never publish ingress 8099.
+
+1. Restrict access to the backend first. A Home Assistant host port can listen on LAN interfaces too. Use a firewall or private network to limit reachability to the TLS proxy. If you cannot restrict it, leave the port disabled.
+2. Map container 18790/tcp to an unused Hearth port such as 18789 and restart. It accepts plaintext WebSocket upgrades only at `/`. HTTP pages, REST APIs and browser Origin requests are blocked. Client identity headers are discarded.
+3. Terminate TLS with a private WebSocket-capable proxy. For Tailscale Serve running on the same host network as Hearth, first check `tailscale serve status`. With 8443 unused and the host port reachable on loopback, use `tailscale serve --bg --https=8443 http://127.0.0.1:18789`. Limit tailnet access to intended clients. Do not use Funnel. An isolated Tailscale container has its own loopback and needs a different route. Never replace an existing HTTPS service.
+4. In the owner Control UI, use the device pairing flow with the external address `wss://<hearth-tailnet-name>:8443/`. Select node-only access for a node if available. The underlying owner RPC is `device.pair.setupCode` with `publicUrl` and `bootstrapProfile: "node"`. Keep setup codes private. Verify the device and requested role before approving any pending request. Confirm a reconnect using the issued device credential. An HA login alone grants no access here.
+5. To disable, remove the dedicated proxy route, clear the host port and restart. Revoke paired devices separately. Verify the old URL no longer connects.
+
+This listener accepts native OpenClaw WebSocket credentials, including existing authorized clients. It does not enforce a node-only role. Restrict it to trusted networks. Keep browser users on HA ingress.
+
 ## Boundaries and updates
 
-Only Supervisor at 172.30.32.2 is admitted. The proxy rebuilds identity and scope headers, discarding cookies and caller-supplied credentials. Gateway trusts a loopback proxy within this container. Keep this one trust domain. Do not grant untrusted code execution, arbitrary skills or file access. Separate Gateways are appropriate for independent private data. HA sign-out does not guarantee an existing socket closes immediately. Remove the user and restart for immediate revocation.
+For browser ingress, only Supervisor at 172.30.32.2 is admitted. The proxy rebuilds identity and scope headers, discarding cookies and caller-supplied credentials. Gateway trusts a loopback proxy within this container. Keep this one trust domain. Do not grant untrusted code execution, arbitrary skills or file access. Separate Gateways are appropriate for independent private data. HA sign-out does not guarantee an existing socket closes immediately. Remove the user and restart for immediate revocation.
 
 The app owns its Gateway ingress, authentication, terminal, DM scope and Guest tool settings on each start. Other settings, roles, channels and state live under /data/home. Use the UI for changes and keep the configuration strict JSON. A missing model, stale Supervisor or incompatible UI can prevent chat. Back up the app including data before upgrades and restore the app and data together on rollback.
 

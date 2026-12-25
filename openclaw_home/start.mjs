@@ -6,7 +6,7 @@ const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const memberScopes = ['operator.sessions.read', 'operator.sessions.write'];
 const principal = id => 'ha-' + id + '@home.invalid';
 
-export function prepare(options, prefix, config, template) {
+export function prepare(options, prefix, config, template, network) {
   const {owner_id: owner, member_ids: members, ha_origin: origin} = options;
   if (!Array.isArray(members) || ![owner, ...members].every(id =>
       typeof id === 'string' && /^[a-f0-9]{32}$/.test(id)) ||
@@ -49,7 +49,11 @@ export function prepare(options, prefix, config, template) {
   const users = [owner + ':1 ' + principal(owner) + ';'];
   for (const id of members)
     for (const admin of [0,1]) users.push(id + ':' + admin + ' ' + principal(id) + ';');
-  const nginx = template.replace('@USERS@',users.join('\n    ')).replace('@OWNER@',principal(owner))
+  const port = network?.['18790/tcp'];
+  const enabled = /^[1-9][0-9]{0,4}$/.test(String(port)) && Number(port) <= 65535;
+  const nginx = template
+    .replace('@DEVICES@',enabled ? 'include /opt/home/devices.conf;' : '')
+    .replace('@USERS@',users.join('\n    ')).replace('@OWNER@',principal(owner))
     .replaceAll('@ORIGIN@',origin).replaceAll('@PREFIX@',prefix).replace('@HOST@',new URL(origin).host);
   return {config, nginx};
 }
@@ -118,7 +122,7 @@ async function main() {
   if (current && !current.isFile()) throw Error('Expected a regular OpenClaw config');
   const input = current ? json(file) : {};
   const {config, nginx} = prepare(options, data.ingress_entry, input,
-    readFileSync(new URL('./ingress.conf', import.meta.url),'utf8'));
+    readFileSync(new URL('./ingress.conf', import.meta.url),'utf8'),data.network);
   const env = {HOME:'/data/home', PATH:process.env.PATH, NODE_ENV:'production'};
   // Neither child inherits the Supervisor credential.
   mkdirSync('/tmp/ha-nginx',{recursive:true});
