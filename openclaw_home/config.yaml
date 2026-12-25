@@ -1,6 +1,6 @@
 name: OpenClaw Home
 slug: openclaw_home
-version: "3003.2026.12.20"
+version: "3004.2026.12.20"
 description: Official OpenClaw with individual Home Assistant ingress sign-in
 url: https://github.com/Akm0d/OpenClawHomeAssistant
 arch: [amd64, aarch64]

@@ -15,7 +15,11 @@ assert.ok(page.includes(headers['x-ingress-path'] + '/home-icon.png'));
 const icon = await fetch('http://home:8099/home-icon.png',{headers});
 assert.equal(icon.status,200);
 assert.equal(icon.headers.get('content-type'),'image/png');
-const ui = await request({});
+assert.ok(page.includes('href="'+headers['x-ingress-path']+'/ui/"'));
+const entry = await request({});
+assert.equal(entry.status,302);
+assert.equal(entry.headers.get('location'),headers['x-ingress-path']+'/ui/');
+const ui = await fetch('http://home:8099/ui/',{headers});
 assert.equal(ui.status,200);
 assert.match(await ui.text(),/openclaw/i);
 console.log('Ingress owner, unknown user, group, origin, path and UI checks passed');
@@ -26,12 +30,12 @@ if (member) {
   headers['x-remote-user-id']='b'.repeat(32);
   headers['x-remote-user-groups']='system-users';
 }
-const bootstrap = await fetch('http://home:8099/control-ui-config.json',{headers});
+const bootstrap = await fetch('http://home:8099/ui/control-ui-config.json',{headers});
 assert.equal(bootstrap.status,200);
 const {serverBuildId,serverVersion,basePath} = await bootstrap.json();
 assert.ok(serverBuildId);
-assert.equal(basePath,headers['x-ingress-path']);
-const ws = new WebSocket('ws://home:8099/',{headers});
+assert.equal(basePath,headers['x-ingress-path']+'/ui');
+const ws = new WebSocket('ws://home:8099/ui',{headers});
 const deadline = setTimeout(()=>{throw Error('Gateway handshake timed out')},30000);
 let authenticated = false;
 ws.on('message',async raw=>{
