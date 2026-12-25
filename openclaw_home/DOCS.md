@@ -1,6 +1,6 @@
 # OpenClaw Home
 
-Install **OpenClaw Home** from the [fork](https://github.com/Akm0d/OpenClawHomeAssistant). The original **OpenClaw Assistant** is a separate installation. The new app starts fresh, does not import credentials and has no host ports or web terminal. Leave the previous app stopped if you would otherwise connect two bots to the same account.
+Install **OpenClaw Home** from the [fork](https://github.com/Akm0d/OpenClawHomeAssistant). The original **OpenClaw Assistant** is a separate installation. The new app starts fresh, does not import credentials and has no host ports enabled by default and no web terminal. Leave the previous app stopped if you would otherwise connect two bots to the same account.
 
 ## Owner setup
 
@@ -18,9 +18,29 @@ Create an individual role by copying Guest, then allow that person's agent along
 
 Shared speakers do not identify the speaker. Never use the owner login as a voice credential. This app has no external API port for Assist. No Alexa or messaging service is provisioned automatically.
 
+## Android and other native clients
+
+The separate **Network → 18790/tcp** port is off by default. The gateway stays on container loopback 18789. Never expose Supervisor ingress 8099. Only enable the port after restricting the plaintext backend to a TLS proxy. A host port can be reachable from the LAN.
+
+1. Map 18790/tcp to an unused host port such as 18789 and restart. Check both `tailscale serve status` and `tailscale funnel status` on the proxy host. Preserve existing services. Confirm the proxy can actually reach the backend. A separate container may have its own loopback.
+2. For phones without a VPN, use a dedicated public HTTPS listener. Example for a same-network-namespace proxy with unused 8443 and a verified loopback backend is `tailscale funnel --bg --https=8443 http://127.0.0.1:18789`. This makes the listener reachable from the Internet. For private tailnet access use Serve instead. Never forward the HA UI, an ingress URL or an HA identity header.
+3. Use the device pairing flow as an administrator. Set the public URL to `wss://<hearth-tailnet-name>:8443/`. Select **node** for node features only or **limited** for native chat as well. The owner RPC is `device.pair.setupCode` with `publicUrl` and `bootstrapProfile`. Avoid the HTTPS full-access default. Even limited credentials include sensitive scopes. Give a phone only its own setup code and verify the resulting profile. A setup code is a secret. Do not put it in logs or messages.
+4. Test over cellular with Wi-Fi and Tailscale off. Verify pairing, chat, reconnect after restart and revocation. Run this again with household roles enabled. Unbound credentials may be refused under role enforcement. Never issue one owner's credentials to another user.
+5. Remove only the dedicated proxy route to stop public access. Clear the port mapping and restart to disable the backend. Revoke paired devices separately.
+
+The root WebSocket rejects browser origins and strips HTTP identity. The listener accepts valid OpenClaw device credentials, including existing privileged credentials. Shared handshake and connection limits reduce bursts but cannot prevent denial of service. Keep the browser UI on HA ingress.
+
+## Optional household controls
+
+Enable Home Assistant's Model Context Protocol Server and review the entities exposed to Assist. In OpenClaw configure `gateway.publicOrigin` to the dedicated HTTPS device origin, e.g. `https://<hearth-tailnet-name>:8443`. Enable the managed `ha_household_assist` server in Settings → MCP, then restart the app. Without the mapping and public origin the server is disabled at startup. The proxy serves OAuth client metadata and forwards only GET requests for the native MCP callback with state. Keep callback query strings out of proxy logs.
+
+This server uses `ha_origin` plus `/api/mcp/assist` with requester-specific OAuth. It offers HA Device control, which can change exposed devices. Use a separate personal agent with only the necessary tools. Guest has none. Each person needs to authorize their own HA account from a private session. Ingress sign-in does not authorize tools. The HA account selected at consent may differ from the ingress account. Never use an administrator session for someone else's consent.
+
+Before enrollment test with two independent accounts and a harmless test entity. Verify the correct HA user in the activity log, denied access, separate session history, no credentials for an unlinked requester and revocation after restart. Do not assume dashboard visibility restricts API access. Disable the server and revoke HA grants if any check fails.
+
 ## Boundaries and updates
 
-Only Supervisor at 172.30.32.2 is admitted. The proxy rebuilds identity and scope headers, discarding cookies and caller-supplied credentials. Gateway trusts a loopback proxy within this container. Keep this one trust domain. Do not grant untrusted code execution, arbitrary skills or file access. Separate Gateways are appropriate for independent private data. HA sign-out does not guarantee an existing socket closes immediately. Remove the user and restart for immediate revocation.
+For browser ingress, only Supervisor at 172.30.32.2 is admitted. The proxy rebuilds identity and scope headers, discarding cookies and caller-supplied credentials. Gateway trusts a loopback proxy within this container. Keep this one trust domain. Do not grant untrusted code execution, arbitrary skills or file access. Separate Gateways are appropriate for independent private data. HA sign-out does not guarantee an existing socket closes immediately. Remove the user and restart for immediate revocation.
 
 The app owns its Gateway ingress, authentication, terminal, DM scope and Guest tool settings on each start. Other settings, roles, channels and state live under /data/home. Use the UI for changes and keep the configuration strict JSON. A missing model, stale Supervisor or incompatible UI can prevent chat. Back up the app including data before upgrades and restore the app and data together on rollback.
 
