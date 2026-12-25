@@ -108,7 +108,13 @@ async function checkDevices(bootstrapToken) {
   const spoof = await connect({}, {'x-forwarded-user':'ha-'+'a'.repeat(32)+'@home.invalid',
     'x-openclaw-scopes':'operator.admin','x-forwarded-for':'127.0.0.1','x-remote-user-id':'a'.repeat(32)});
   assert.equal(spoof.ok,false);
-  const first = await connect({bootstrapToken});
+  // Node admission may still be warming up when the UI becomes ready.
+  let first;
+  for (let attempt=0; attempt<10; attempt++) {
+    first = await connect({bootstrapToken});
+    if (first.error?.message !== 'gateway starting; retry shortly') break;
+    await new Promise(resolve=>setTimeout(resolve,1000));
+  }
   assert.ok(first.ok,first.error?.message);
   const {deviceToken,role} = first.payload.auth;
   assert.equal(role,'node');

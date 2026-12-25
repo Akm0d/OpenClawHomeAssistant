@@ -21,7 +21,7 @@ docker run -d --name home --network ha-test -e SUPERVISOR_TOKEN=test \
 check_ingress() {
 for i in {1..90}; do
   test "$(docker inspect -f '{{.State.Running}}' home)" = true
-  if docker exec home node -e 'fetch("http://127.0.0.1:18789/healthz").then(r=>process.exit(+!r.ok)).catch(()=>process.exit(1))'; then break; fi
+  if docker exec home node -e 'fetch("http://127.0.0.1:18789/readyz").then(r=>process.exit(+!r.ok)).catch(()=>process.exit(1))'; then break; fi
   sleep 2
 done
 docker exec -e MEMBER="$1" -i supervisor node --input-type=module < ../tests/ingress.mjs
