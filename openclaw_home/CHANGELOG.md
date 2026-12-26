@@ -1,5 +1,9 @@
 # Changelog
 
+## 3003.2026.12.21
+
+- Bundle OpenClaw 2026.12.21 (sha256:38464f4e1e14).
+
 ## 3003.2026.12.20
 
 - Support Android pairing behind a TLS proxy and optional Home Assistant Device control with per-requester OAuth.
