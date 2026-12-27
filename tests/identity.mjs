@@ -65,6 +65,7 @@ async function verifyOwner(rpc,profile) {
   assert.equal(profile.displayName,'Synthetic owner');
   const {profiles}=await rpc('users.list');
   assert.deepEqual(profiles.filter(p=>p.emails.includes(extra)||p.emails.includes(principal(owner))).map(p=>p.id),[profile.id]);
+  return profiles.find(p=>p.id===profile.id);
 }
 if (process.env.PHASE==='link') {
   await session(owner,async(rpc,profile)=>{
@@ -81,8 +82,8 @@ if (process.env.PHASE==='link') {
   });
 } else {
   await session(owner,async(rpc,profile)=>{
-    await verifyOwner(rpc,profile);
-    assert.equal(profile.effectiveRole,'manager');
+    const listed = await verifyOwner(rpc,profile);
+    assert.equal(listed.effectiveRole,'manager');
     console.log('Identity: owner ID, aliases and management access survived restart');
   });
   await session(member,async(rpc,profile)=>{
