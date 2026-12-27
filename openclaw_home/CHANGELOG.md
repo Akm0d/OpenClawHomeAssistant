@@ -1,8 +1,13 @@
 # Changelog
 
-## 3004.2026.12.20
+## 3004.2026.12.21
 
-- Launch the Control UI under /ui/ so browser WebSocket requests stay inside the Home Assistant ingress route. Reopen from Home Assistant after updating.
+- Open the Control UI directly inside Home Assistant. Only same-origin framing is allowed.
+- Keep browser WebSocket connections inside the HA ingress route. Close old tabs and reopen from the sidebar after updating.
+
+## 3003.2026.12.21
+
+- Bundle OpenClaw 2026.12.21 (sha256:38464f4e1e14).
 
 ## 3003.2026.12.20
 

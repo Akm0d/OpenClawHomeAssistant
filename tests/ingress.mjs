@@ -9,18 +9,19 @@ for (const bad of [{'x-remote-user-groups':''},{'x-remote-user-id':'c'.repeat(32
   {'x-ingress-path':'/other'},{origin:'https://other.example'}])
   assert.equal((await request(bad)).status,403);
 const landing = await request({'sec-fetch-dest':'iframe'});
-const page = await landing.text();
-assert.match(page,/Open OpenClaw/);
-assert.ok(page.includes(headers['x-ingress-path'] + '/home-icon.png'));
-const icon = await fetch('http://home:8099/home-icon.png',{headers});
-assert.equal(icon.status,200);
-assert.equal(icon.headers.get('content-type'),'image/png');
-assert.ok(page.includes('href="'+headers['x-ingress-path']+'/ui/"'));
+assert.equal(landing.status,302);
+assert.equal(landing.headers.get('location'),headers['x-ingress-path']+'/ui/');
 const entry = await request({});
 assert.equal(entry.status,302);
 assert.equal(entry.headers.get('location'),headers['x-ingress-path']+'/ui/');
 const ui = await fetch('http://home:8099/ui/',{headers});
 assert.equal(ui.status,200);
+assert.equal(ui.headers.get('x-frame-options'),'SAMEORIGIN');
+const policy = ui.headers.get('content-security-policy');
+assert.match(policy,/frame-ancestors 'self';/);
+assert.match(policy,/script-src 'self' 'sha256-/);
+assert.match(policy,/object-src 'none';/);
+assert.equal(ui.headers.get('x-content-type-options'),'nosniff');
 assert.match(await ui.text(),/openclaw/i);
 console.log('Ingress owner, unknown user, group, origin, path and UI checks passed');
 

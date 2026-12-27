@@ -32,14 +32,16 @@ try {
   });
   const home = await context.newPage();
   await home.goto('https://ha.example/');
-  const opened = context.waitForEvent('page');
-  await home.frameLocator('iframe').getByText('Open OpenClaw').click();
-  const ui = await opened;
+  const ui = await home.locator('iframe').elementHandle().then(handle=>handle.contentFrame());
+  if (!ui || !ui.url().endsWith('/api/hassio_ingress/test/ui/'))
+    throw Error('HA panel did not reach the nested Control UI');
   await ui.waitForFunction(()=>window.testRendered===true,null,{timeout:30000});
   console.log('Control UI rendered');
-  for(let i=0;i<60 && !connected;i++) await ui.waitForTimeout(250);
+  for(let i=0;i<60 && !connected;i++) await home.waitForTimeout(250);
   if(!connected) throw Error('Browser gateway handshake did not finish');
-  console.log('Browser signed in through the ingress path');
+  if (context.pages().length !== 1 || home.url() !== 'https://ha.example/')
+    throw Error('Control UI escaped the Home Assistant panel');
+  console.log('Browser signed in inside the HA iframe without opening a tab');
 } finally {
   await browser.close();
 }
