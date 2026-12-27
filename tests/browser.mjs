@@ -33,7 +33,7 @@ try {
   const home = await context.newPage();
   await home.goto('https://ha.example/');
   const ui = await home.locator('iframe').elementHandle().then(handle=>handle.contentFrame());
-  if (!ui || !ui.url().endsWith('/api/hassio_ingress/test/ui/'))
+  if (!ui || new URL(ui.url()).pathname !== '/api/hassio_ingress/test/ui/')
     throw Error('HA panel did not reach the nested Control UI');
   await ui.waitForFunction(()=>window.testRendered===true,null,{timeout:30000});
   console.log('Control UI rendered');
@@ -42,6 +42,26 @@ try {
   if (context.pages().length !== 1 || home.url() !== 'https://ha.example/')
     throw Error('Control UI escaped the Home Assistant panel');
   console.log('Browser signed in inside the HA iframe without opening a tab');
+  // Reopen the sidebar with the upstream worker already installed.
+  await ui.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.includes('/ui/sw.js'),null,{timeout:30000});
+  await context.addCookies([{name:'outage',value:'1',url:home.url()}]);
+  const entry = '/api/hassio_ingress/test/';
+  const failed = home.waitForResponse(r=>r.request().isNavigationRequest() &&
+    new URL(r.url()).pathname === entry+'ui/');
+  await home.locator('iframe').evaluate((el,path)=>{el.src=path;},entry);
+  const response = await failed;
+  if (response.status()!==502 || response.fromServiceWorker() ||
+      await response.text()!=='Test gateway unavailable')
+    throw Error('Offline fallback masked a live gateway error');
+  console.log('Gateway 502 visible with installed worker');
+  await context.clearCookies({name:'outage'});
+  connected=false;
+  await home.reload();
+  const recovered=home.frames().find(frame=>frame.parentFrame()===home.mainFrame());
+  await recovered.waitForFunction(()=>window.testRendered===true,null,{timeout:30000});
+  for(let i=0;i<60 && !connected;i++) await home.waitForTimeout(250);
+  if(!connected || context.pages().length!==1) throw Error('Panel failed to reconnect after outage');
+  console.log('Browser signed in again after gateway recovery');
 } finally {
   await browser.close();
 }

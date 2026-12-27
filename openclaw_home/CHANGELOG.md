@@ -1,5 +1,9 @@
 # Changelog
 
+## 3005.2026.12.21
+
+- Request live HTML on sidebar entry so the offline shell cannot hide gateway errors behind a framing failure. Reopen from the sidebar after the gateway recovers.
+
 ## 3004.2026.12.21
 
 - Open the Control UI directly inside Home Assistant. Only same-origin framing is allowed.

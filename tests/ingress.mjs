@@ -10,10 +10,10 @@ for (const bad of [{'x-remote-user-groups':''},{'x-remote-user-id':'c'.repeat(32
   assert.equal((await request(bad)).status,403);
 const landing = await request({'sec-fetch-dest':'iframe'});
 assert.equal(landing.status,302);
-assert.equal(landing.headers.get('location'),headers['x-ingress-path']+'/ui/');
+assert.equal(landing.headers.get('location'),headers['x-ingress-path']+'/ui/?openclaw_http_auth=1');
 const entry = await request({});
 assert.equal(entry.status,302);
-assert.equal(entry.headers.get('location'),headers['x-ingress-path']+'/ui/');
+assert.equal(entry.headers.get('location'),headers['x-ingress-path']+'/ui/?openclaw_http_auth=1');
 const ui = await fetch('http://home:8099/ui/',{headers});
 assert.equal(ui.status,200);
 assert.equal(ui.headers.get('x-frame-options'),'SAMEORIGIN');

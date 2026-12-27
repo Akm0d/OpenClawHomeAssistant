@@ -2,6 +2,12 @@
 
 Install **OpenClaw Home** from the [fork](https://github.com/Akm0d/OpenClawHomeAssistant). The original **OpenClaw Assistant** is a separate installation. The new app starts fresh, does not import credentials and has no host ports enabled by default and no web terminal. Leave the previous app stopped if you would otherwise connect two bots to the same account.
 
+## Panel recovery
+
+Open the app from the HA sidebar. The redirect uses OpenClaw's `openclaw_http_auth=1` navigation flag to request a live document. It contains no credentials. HA identity checks and gateway permissions still apply. A saved direct UI URL can still load an offline page that refuses framing.
+
+If the panel returns 502, check the app log for gateway readiness and recent exits. Reopen from the sidebar once the gateway is ready. If it persists, check Supervisor ingress logs and the app's local gateway listener. Keep ingress URLs and cookies private.
+
 ## Owner setup
 
 1. Use a current Supervisor that supplies the authenticated user ID and group headers over HTTP and WebSocket. Open HA through HTTPS. In Settings → People → Users, find your administrator account's 32-character user ID. Use the account ID, not a person entity ID.
