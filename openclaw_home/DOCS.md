@@ -6,7 +6,7 @@ Install **OpenClaw Home** from the [fork](https://github.com/Akm0d/OpenClawHomeA
 
 1. Use a current Supervisor that supplies the authenticated user ID and group headers over HTTP and WebSocket. Open HA through HTTPS. In Settings → People → Users, find your administrator account's 32-character user ID. Use the account ID, not a person entity ID.
 2. In app Configuration put that ID in `owner_id`. Set `ha_origin` to the exact HTTPS origin used in the browser, for example `https://ha.example.org`, including a nonstandard port if applicable. No path or trailing slash. Leave `member_ids` empty. Save and start.
-3. Choose Open Web UI, then Open OpenClaw. The link opens a new tab on the same HA origin to preserve OpenClaw's frame protections. Open through HA each time to refresh your ingress session. Never send someone the ingress URL.
+3. Choose Open Web UI or the sidebar entry. The Control UI runs in the Home Assistant panel on the same origin. The ingress proxy permits same-origin framing for the UI and keeps the upstream script hashes. After updating, close old tabs and launch from HA again. Open through HA each time to refresh your ingress session. Never send someone the ingress URL.
 4. Verify your profile matches `ha-<user-id>@home.invalid`. This is a local identifier with no mailbox. Configure a model using the Control UI. No provider secrets come with the app.
 5. In Team → Roles assign your profile **manager** before enabling **guest** as the default. Save, reconnect and verify that you retain administration. Keep a backup from before this change.
 

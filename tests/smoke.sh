@@ -8,7 +8,7 @@ cleanup() {
   docker network rm ha-test || true
 }
 trap cleanup EXIT
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost \
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost,DNS:ha.example \
   -keyout "$RUNNER_TEMP/phone.key" -out "$RUNNER_TEMP/phone.crt" 2>/dev/null
 docker run -d -v "$RUNNER_TEMP/phone.key:/phone.key:ro" -v "$RUNNER_TEMP/phone.crt:/phone.crt:ro" --name supervisor --network ha-test --ip 172.30.32.2 \
   --entrypoint node openclaw-check -e '
@@ -38,6 +38,12 @@ done
 docker exec -e MEMBER="$1" -i supervisor node --input-type=module < ../tests/ingress.mjs
  }
 check_ingress no
+docker cp ../tests/browser.conf supervisor:/tmp/browser.conf
+docker exec supervisor /usr/sbin/nginx -c /tmp/browser.conf
+mkdir -p "$RUNNER_TEMP/ha-browser"
+cp ../tests/browser.mjs "$RUNNER_TEMP/ha-browser/"
+npm install --prefix "$RUNNER_TEMP/ha-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+node "$RUNNER_TEMP/ha-browser/browser.mjs"
 # Reopen persisted settings with a second agent and the default role enabled.
 docker stop home
 docker run --rm --network none -v "$RUNNER_TEMP/ha:/data" --entrypoint node openclaw-check -e '

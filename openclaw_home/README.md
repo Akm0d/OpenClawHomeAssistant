@@ -6,7 +6,7 @@ Open your own OpenClaw workspace with your Home Assistant account. Home Assistan
 
 1. Open Home Assistant over HTTPS. Find your administrator account under **Settings → People → Users**.
 2. In **Configuration**, enter the 32-character user ID in `owner_id` and your HTTPS origin in `ha_origin` (for example, `https://ha.example.org`). Omit the path and trailing slash. Leave `member_ids` empty.
-3. Save, start the app, then choose **Open Web UI → Open OpenClaw**. Configure your model in the new tab.
+3. Save, start the app, then choose **Open Web UI** or the sidebar entry. Configure your model inside the Home Assistant panel.
 
 ## Household access
 

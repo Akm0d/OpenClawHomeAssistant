@@ -1,5 +1,10 @@
 # Changelog
 
+## 3004.2026.12.21
+
+- Open the Control UI directly inside Home Assistant. Only same-origin framing is allowed.
+- Keep browser WebSocket connections inside the HA ingress route. Close old tabs and reopen from the sidebar after updating.
+
 ## 3003.2026.12.21
 
 - Bundle OpenClaw 2026.12.21 (sha256:38464f4e1e14).
