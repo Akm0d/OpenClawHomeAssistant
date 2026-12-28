@@ -1,5 +1,9 @@
 # Changelog
 
+## 3007.2026.12.21
+
+- Move the optional device proxy to container port 18791 to avoid OpenClaw's MCP App sandbox on 18790. Reconfigure the Network mapping and TLS proxy after updating.
+
 ## 3006.2026.12.21
 
 - Include GitHub CLI (`gh`) in the image by default.
