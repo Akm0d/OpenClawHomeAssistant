@@ -1,0 +1,13 @@
+configuration:
+  owner_id:
+    name: Owner ID
+    description: Home Assistant administrator user ID.
+  ha_origin:
+    name: Home Assistant origin
+    description: Exact HTTPS origin without a path or trailing slash.
+  member_ids:
+    name: Member IDs
+    description: Home Assistant user IDs permitted to use the app.
+  packages:
+    name: Additional system packages
+    description: Optional Debian package names to install when missing at startup. GitHub CLI is already included.

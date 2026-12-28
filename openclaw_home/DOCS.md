@@ -38,6 +38,23 @@ This server uses `ha_origin` plus `/api/mcp/assist` with requester-specific OAut
 
 Before enrollment test with two independent accounts and a harmless test entity. Verify the correct HA user in the activity log, denied access, separate session history, no credentials for an unlinked requester and revocation after restart. Do not assume dashboard visibility restricts API access. Disable the server and revoke HA grants if any check fails.
 
+## Additional system packages
+
+GitHub CLI (`gh`) is included in the image by default. Sign in to GitHub using OpenClaw's existing account flow; the app never provisions credentials on your behalf.
+
+To add other Debian packages, use the app's Configuration page in Home Assistant (not OpenClaw's internal settings). For example:
+
+```yaml
+packages:
+  - ripgrep
+  - jq
+  - ffmpeg
+```
+
+Save and restart the app. The default is an empty list. The app checks installed packages and uses APT to install only missing names from the image's configured repositories. Package installation requires repository connectivity; if APT fails, startup continues and the next restart retries missing packages. Invalid entries are rejected. Use package names only, not commands, flags, URLs or version expressions.
+
+The list persists across app updates, and packages are restored when a new container starts. Removing a name does not actively uninstall an existing package; it stops requesting that package in future containers. This is an administrator-controlled, container-wide setting, not an agent capability. Install only trusted packages; package setup scripts run as root inside the container before OpenClaw starts as its normal unprivileged user.
+
 ## Boundaries and updates
 
 For browser ingress, only Supervisor at 172.30.32.2 is admitted. The proxy rebuilds identity and scope headers, discarding cookies and caller-supplied credentials. Gateway trusts a loopback proxy within this container. Keep this one trust domain. Do not grant untrusted code execution, arbitrary skills or file access. Separate Gateways are appropriate for independent private data. HA sign-out does not guarantee an existing socket closes immediately. Remove the user and restart for immediate revocation.
