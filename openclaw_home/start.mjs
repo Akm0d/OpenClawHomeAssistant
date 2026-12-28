@@ -49,7 +49,7 @@ export function prepare(options, prefix, config, template, network) {
   const users = [owner + ':1 ' + principal(owner) + ';'];
   for (const id of members)
     for (const admin of [0,1]) users.push(id + ':' + admin + ' ' + principal(id) + ';');
-  const port = network?.['18790/tcp'];
+  const port = network?.['18791/tcp'];
   const enabled = /^[1-9][0-9]{0,4}$/.test(String(port)) && Number(port) <= 65535;
   // Reserve one managed definition. Never fall back to a shared HA account.
   const mcp = config.mcp ??= {};
