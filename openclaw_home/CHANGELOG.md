@@ -1,5 +1,9 @@
 # Changelog
 
+## 3005.2026.12.21
+
+- Fix a 502 Bad Gateway error when OpenClaw sends large response headers while loading the Home Assistant panel.
+
 ## 3004.2026.12.21
 
 - Open the Control UI directly inside Home Assistant. Only same-origin framing is allowed.
