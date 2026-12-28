@@ -46,6 +46,7 @@ done
 docker exec -e MEMBER="$1" -i supervisor node --input-type=module < ../tests/ingress.mjs
  }
 check_ingress no
+docker exec -e PHASE=link -i supervisor node --input-type=module < ../tests/identity.mjs
 docker cp ../tests/browser.conf supervisor:/tmp/browser.conf
 docker exec supervisor /usr/sbin/nginx -c /tmp/browser.conf
 mkdir -p "$RUNNER_TEMP/ha-browser"
@@ -78,6 +79,7 @@ docker run --rm --network none -v "$RUNNER_TEMP/ha:/data" --entrypoint node open
   fs.writeFileSync("/data/options.json",JSON.stringify(opts));'
 docker start home
 check_ingress yes
+docker exec -e PHASE=verify -i supervisor node --input-type=module < ../tests/identity.mjs
 docker exec supervisor node -e '
   const s=require("node:net").connect(18790,"home");
   s.setTimeout(4000,()=>process.exit(1));
