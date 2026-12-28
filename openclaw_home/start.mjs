@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { accessSync, chmodSync, constants, lstatSync, chownSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -133,6 +133,33 @@ export function verifyStorage(home) {
     if (lstatSync(path,{throwIfNoEntry:false})) accessSync(path,constants.R_OK | constants.W_OK);
 }
 
+// HA administrators manage system packages; agents still run without root.
+export function installPackages(packages = [], run = spawnSync) {
+  if (!Array.isArray(packages) || !packages.every(name =>
+      typeof name === 'string' && /^[a-z0-9][a-z0-9+.-]+$/.test(name) && !name.endsWith('-')))
+    throw Error('packages must be a list of Debian package names');
+  // Do not pass Supervisor credentials or other inherited secrets to package scripts.
+  const env = {PATH:'/usr/sbin:/usr/bin:/sbin:/bin', HOME:'/root',
+    LANG:'C', DEBIAN_FRONTEND:'noninteractive'};
+  const missing = [...new Set(packages)].filter(name => {
+    const result = run('/usr/bin/dpkg-query',['-W','-f=${db:Status-Status}','--',name],
+      {env,encoding:'utf8',stdio:['ignore','pipe','ignore']});
+    return result.status !== 0 || result.stdout !== 'installed';
+  });
+  if (!missing.length) return true;
+  console.log('Installing additional Debian packages: ' + missing.join(', '));
+  const apt = args => run('/usr/bin/apt-get',[
+    '-o','Acquire::Retries=1','-o','Acquire::http::Timeout=15',
+    '-o','Acquire::https::Timeout=15',...args
+  ],{env,stdio:'inherit'}).status === 0;
+  if (!apt(['-o','APT::Update::Error-Mode=any','update']) ||
+      !apt(['install','-y','--no-install-recommends','--',...missing])) {
+    console.warn('Additional package installation failed; continuing startup. Check package names and network access, then restart to retry.');
+    return false;
+  }
+  return true;
+}
+
 async function main() {
   const options = json('/data/options.json');
   const response = await fetch('http://supervisor/addons/self/info', {
@@ -149,6 +176,7 @@ async function main() {
   const input = current ? json(file) : {};
   const {config, nginx} = prepare(options, data.ingress_entry, input,
     readFileSync(new URL('./ingress.conf', import.meta.url),'utf8'),data.network);
+  installPackages(options.packages);
   const env = {HOME:'/data/home', PATH:process.env.PATH, NODE_ENV:'production'};
   // Neither child inherits the Supervisor credential.
   mkdirSync('/tmp/ha-nginx',{recursive:true});

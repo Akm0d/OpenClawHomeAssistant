@@ -1,5 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Verify the bundled CLI as the same unprivileged user as the gateway.
+docker run --rm --network none --user node --entrypoint gh openclaw-check --version
+# Exercise a real optional APT installation in a disposable CI image.
+docker run --rm --entrypoint node openclaw-check --input-type=module -e '
+  import {installPackages} from "/opt/home/start.mjs";
+  import {execFileSync} from "node:child_process";
+  if (!installPackages(["hello"]) || !installPackages(["hello"])) process.exit(1);
+  execFileSync("/usr/bin/hello",{stdio:"inherit"});'
 # Isolated CI stand-in for Supervisor. No host ports or production credentials.
 docker network create --internal --subnet 172.30.32.0/24 ha-test
 cleanup() {
@@ -24,7 +32,7 @@ docker run -d -v "$RUNNER_TEMP/phone.key:/phone.key:ro" -v "$RUNNER_TEMP/phone.c
     data:{network:{"18790/tcp":first ? (first=false,18789) : null},ingress_entry:"/api/hassio_ingress/test"}
   }))).listen(80)'
 mkdir -p "$RUNNER_TEMP/ha"
-echo '{"ha_origin":"https://ha.example","owner_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","member_ids":[]}' > "$RUNNER_TEMP/ha/options.json"
+echo '{"ha_origin":"https://ha.example","owner_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","member_ids":[],"packages":["gh"]}' > "$RUNNER_TEMP/ha/options.json"
 mkdir -p "$RUNNER_TEMP/ha/home/.openclaw"
 echo '{"gateway":{"publicOrigin":"https://devices.example"},"mcp":{"servers":{"ha_household_assist":{"enabled":true,"auth":"oauth","oauth":{"identity":"per-requester"}}}}}' > "$RUNNER_TEMP/ha/home/.openclaw/openclaw.json"
 docker run -d --name home --network ha-test -e SUPERVISOR_TOKEN=test \

@@ -113,3 +113,45 @@ test('household controls use requester OAuth exclusively and fail closed without
   config.mcp.servers.ha_household_assist.oauth.identity='shared';
   assert.throws(run,/conflicting/);
 });
+
+import {installPackages} from '../openclaw_home/start.mjs';
+
+test('additional packages are optional, deduplicated and installed only when missing',()=>{
+  const calls = [];
+  const run = (file,args,options) => {
+    calls.push({file,args,options});
+    if (file.endsWith('dpkg-query')) return args.at(-1)==='gh'
+      ? {status:0,stdout:'installed'} : {status:1,stdout:''};
+    return {status:0};
+  };
+  assert.equal(installPackages(undefined,run),true);
+  assert.equal(installPackages([],run),true);
+  assert.equal(calls.length,0);
+  assert.equal(installPackages(['gh','gh'],run),true);
+  assert.equal(calls.length,1);
+  calls.length=0;
+  assert.equal(installPackages(['gh','ripgrep','ripgrep','jq'],run),true);
+  assert.equal(calls.length,5);
+  assert.equal(calls[3].args.at(-1),'update');
+  assert.deepEqual(calls[4].args.slice(-3),['--','ripgrep','jq']);
+  for (const call of calls) {
+    assert.equal(call.options.env.SUPERVISOR_TOKEN,undefined);
+    assert.equal(call.options.env.DEBIAN_FRONTEND,'noninteractive');
+  }
+});
+
+test('package arguments cannot specify commands, flags, URLs or removal requests',()=>{
+  for (const value of [null,'jq',[null],[''],['--help'],['jq-'],['jq=1'],
+    ['jq;id'],['https://example.org/pkg.deb'],['../pkg'],['jq curl']])
+    assert.throws(()=>installPackages(value,()=>assert.fail('must not run')),/package names/);
+});
+
+test('failed package installation does not stop OpenClaw',()=>{
+  for (const stage of ['update','install']) {
+    const result = installPackages(['ripgrep'],(file,args) => {
+      if (file.endsWith('dpkg-query')) return {status:1};
+      return {status:args.includes(stage) ? 100 : 0};
+    });
+    assert.equal(result,false);
+  }
+});

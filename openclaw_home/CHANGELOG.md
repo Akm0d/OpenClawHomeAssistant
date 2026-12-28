@@ -1,5 +1,10 @@
 # Changelog
 
+## 3006.2026.12.21
+
+- Include GitHub CLI (`gh`) in the image by default.
+- Add an optional Home Assistant `packages` list for additional Debian packages, installed when missing at startup.
+
 ## 3005.2026.12.21
 
 - Fix a 502 Bad Gateway error when OpenClaw sends large response headers while loading the Home Assistant panel.
