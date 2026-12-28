@@ -1,5 +1,9 @@
 # Changelog
 
+## 3007.2026.12.22
+
+- Bundle OpenClaw 2026.12.22 (sha256:34a5a0231fd3).
+
 ## 3007.2026.12.21
 
 - Move the optional device proxy to container port 18791 to avoid OpenClaw's MCP App sandbox on 18790. Reconfigure the Network mapping and TLS proxy after updating.
