@@ -85,7 +85,7 @@ ws.on('close',()=>{
 import {readFileSync} from 'node:fs';
 import {generateKeyPairSync,createHash,sign} from 'node:crypto';
 async function checkDevices(bootstrapToken) {
-  const url = 'http://home:18790/';
+  const url = 'http://home:18791/';
   assert.equal((await fetch(url)).status,426);
   for (const path of ['healthz','control-ui-config.json','v1/responses','?token=test'])
     assert.equal((await fetch(url+path)).status,404);

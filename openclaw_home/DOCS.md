@@ -20,9 +20,11 @@ Shared speakers do not identify the speaker. Never use the owner login as a voic
 
 ## Android and other native clients
 
-The separate **Network → 18790/tcp** port is off by default. The gateway stays on container loopback 18789. Never expose Supervisor ingress 8099. Only enable the port after restricting the plaintext backend to a TLS proxy. A host port can be reachable from the LAN.
+OpenClaw reserves loopback 18790 for its MCP App sandbox. After upgrading, configure the new container port 18791 and point the TLS proxy at the chosen host port.
 
-1. Map 18790/tcp to an unused host port such as 18789 and restart. Check both `tailscale serve status` and `tailscale funnel status` on the proxy host. Preserve existing services. Confirm the proxy can actually reach the backend. A separate container may have its own loopback.
+The separate **Network → 18791/tcp** port is off by default. The gateway stays on container loopback 18789. Never expose Supervisor ingress 8099. Only enable the port after restricting the plaintext backend to a TLS proxy. A host port can be reachable from the LAN.
+
+1. Map 18791/tcp to an unused host port such as 18789 and restart. Check both `tailscale serve status` and `tailscale funnel status` on the proxy host. Preserve existing services. Confirm the proxy can actually reach the backend. A separate container may have its own loopback.
 2. For phones without a VPN, use a dedicated public HTTPS listener. Example for a same-network-namespace proxy with unused 8443 and a verified loopback backend is `tailscale funnel --bg --https=8443 http://127.0.0.1:18789`. This makes the listener reachable from the Internet. For private tailnet access use Serve instead. Never forward the HA UI, an ingress URL or an HA identity header.
 3. Use the device pairing flow as an administrator. Set the public URL to `wss://<hearth-tailnet-name>:8443/`. Select **node** for node features only or **limited** for native chat as well. The owner RPC is `device.pair.setupCode` with `publicUrl` and `bootstrapProfile`. Avoid the HTTPS full-access default. Even limited credentials include sensitive scopes. Give a phone only its own setup code and verify the resulting profile. A setup code is a secret. Do not put it in logs or messages.
 4. Test over cellular with Wi-Fi and Tailscale off. Verify pairing, chat, reconnect after restart and revocation. Run this again with household roles enabled. Unbound credentials may be refused under role enforcement. Never issue one owner's credentials to another user.

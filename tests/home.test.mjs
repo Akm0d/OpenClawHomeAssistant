@@ -90,12 +90,15 @@ test('client credential store and lock survive restricted permissions and restar
 
 test('only a mapped device port enables the separate listener',()=>{
   for (const port of [undefined,null,0,'',false,'bad',65536,18789,'443']) {
-    const {nginx,config} = prepare(options,prefix,{},template,{'18790/tcp':port});
-    assert.equal(nginx.includes('listen 18790;'),port===18789 || port==='443');
+    const {nginx,config} = prepare(options,prefix,{},template,{'18791/tcp':port});
+    assert.equal(nginx.includes('listen 18791;'),port===18789 || port==='443');
     assert.equal(config.gateway.bind,'loopback');
     assert.equal(config.gateway.auth.mode,'trusted-proxy');
   }
   assert.ok(!generate().nginx.includes('devices.conf'));
+  const mapped = prepare(options,prefix,{},template,{'18791/tcp':18791});
+  assert.ok(mapped.nginx.includes('listen 18791;'));
+  assert.ok(!mapped.nginx.includes('listen 18790;'));
 });
 
 test('household controls use requester OAuth exclusively and fail closed without a listener',()=>{
@@ -105,7 +108,7 @@ test('household controls use requester OAuth exclusively and fail closed without
   assert.equal(service.url,options.ha_origin+'/api/mcp/assist');
   service.enabled=true;
   config.gateway.publicOrigin='https://devices.example:8443';
-  const run=()=>prepare(options,prefix,config,template,{'18790/tcp':18789});
+  const run=()=>prepare(options,prefix,config,template,{'18791/tcp':18789});
   const {nginx}=run();
   assert.ok(nginx.includes('https://devices.example:8443/oauth/mcp/callback'));
   assert.equal(config.mcp.servers.ha_household_assist.oauth.identity,'per-requester');

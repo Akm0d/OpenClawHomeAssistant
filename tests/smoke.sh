@@ -22,14 +22,14 @@ docker run -d -v "$RUNNER_TEMP/phone.key:/phone.key:ro" -v "$RUNNER_TEMP/phone.c
   --entrypoint node openclaw-check -e '
   const fs=require("node:fs");
   require("node:tls").createServer({key:fs.readFileSync("/phone.key"),cert:fs.readFileSync("/phone.crt")},socket=>{
-    const backend=require("node:net").connect(18790,"home");
+    const backend=require("node:net").connect(18791,"home");
     socket.on("error",()=>backend.destroy());
     backend.on("error",()=>socket.destroy());
     socket.pipe(backend).pipe(socket);
   }).listen(8443);
   let first=true;
   require("node:http").createServer((req,res)=>res.end(JSON.stringify({
-    data:{network:{"18790/tcp":first ? (first=false,18789) : null},ingress_entry:"/api/hassio_ingress/test"}
+    data:{network:{"18791/tcp":first ? (first=false,18789) : null},ingress_entry:"/api/hassio_ingress/test"}
   }))).listen(80)'
 mkdir -p "$RUNNER_TEMP/ha"
 echo '{"ha_origin":"https://ha.example","owner_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","member_ids":[],"packages":["gh"]}' > "$RUNNER_TEMP/ha/options.json"
@@ -81,7 +81,7 @@ docker start home
 check_ingress yes
 docker exec -e PHASE=verify -i supervisor node --input-type=module < ../tests/identity.mjs
 docker exec supervisor node -e '
-  const s=require("node:net").connect(18790,"home");
+  const s=require("node:net").connect(18791,"home");
   s.setTimeout(4000,()=>process.exit(1));
   s.on("connect",()=>process.exit(1));
   s.on("error",e=>process.exit(+(e.code!=="ECONNREFUSED")));'
