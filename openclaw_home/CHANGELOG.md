@@ -1,5 +1,9 @@
 # Changelog
 
+## 3008.2026.12.25
+
+- Permit the configured native HTTPS Origin (including explicit default port 443) on the device WebSocket listener for Windows Companion. Preserve no-Origin clients, reject other origins, and keep HA identity headers out of native connections.
+
 ## 3007.2026.12.25
 
 - Bundle OpenClaw 2026.12.25 (sha256:2bff523f8473).
