@@ -60,9 +60,21 @@ export function prepare(options, prefix, config, template, network) {
       previous.command || previous.headers || previous.oauth.authProfileId))
     throw Error('Resolve conflicting ha_household_assist credentials before starting');
   const external = gateway.publicOrigin;
+  // An explicit canonical HTTPS device origin is independent of HA ingress.
+  // Fail closed for header-bearing clients if it is absent or invalid.
+  let deviceUrl;
+  if (typeof external === 'string' && /^https:\/\/[a-zA-Z0-9.-]+(:[0-9]+)?$/.test(external)) {
+    try {
+      const candidate = new URL(external);
+      if (candidate.origin === external && external !== origin) deviceUrl = candidate;
+    } catch { /* Invalid origin: retain the no-Origin-only policy. */ }
+  }
+  const deviceOrigins = deviceUrl
+    ? [deviceUrl.origin, ...(!deviceUrl.port ? [deviceUrl.origin+':443'] : [])]
+        .map(value => '"' + value + '" 1;').join('\n  ')
+    : '';
   const active = previous?.enabled === true && enabled && !!external;
-  if (active && (!/^https:\/\/[a-zA-Z0-9.-]+(:[0-9]+)?$/.test(external) ||
-      new URL(external).origin !== external || external === origin))
+  if (active && !deviceUrl)
     throw Error('Use a separate HTTPS gateway.publicOrigin for device sign-in');
   const metadata = '/.well-known/ha-assist-client.json';
   const callback = '/oauth/mcp/callback';
@@ -77,6 +89,7 @@ export function prepare(options, prefix, config, template, network) {
   if (previous?.enabled && !active) console.warn('HA tools disabled: configure the device port and gateway.publicOrigin');
   const nginx = template
     .replace('@DEVICES@',enabled ? readFileSync(new URL('./devices.conf',import.meta.url),'utf8') : '')
+    .replace('@DEVICE_ORIGINS@',deviceOrigins)
     .replace('@OAUTH@',active ? readFileSync(new URL('./oauth.conf',import.meta.url),'utf8')
       .replaceAll('@EXTERNAL@',external).replace('@PUBLIC_HOST@',new URL(external).host) : '')
     .replace('@USERS@',users.join('\n    ')).replace('@OWNER@',principal(owner))
