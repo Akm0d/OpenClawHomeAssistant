@@ -114,7 +114,9 @@ async function checkDevices(bootstrapToken) {
       if (msg.id==='node') { resolve(msg); socket.close(); }
     });
   });
-  const spoof = await connect({}, {'x-forwarded-user':'ha-'+'a'.repeat(32)+'@home.invalid',
+  for (const origin of ['https://ha.example','https://other.example','https://devices.example.evil.test','https://devices.example:8443','null'])
+    await assert.rejects(connect({}, {origin}),/Unexpected server response: 403/);
+  const spoof = await connect({}, {origin:'https://devices.example:443','x-forwarded-user':'ha-'+'a'.repeat(32)+'@home.invalid',
     'x-openclaw-scopes':'operator.admin','x-forwarded-for':'127.0.0.1','x-remote-user-id':'a'.repeat(32)});
   assert.equal(spoof.ok,false);
   // Node admission may still be warming up when the UI becomes ready.
@@ -128,14 +130,14 @@ async function checkDevices(bootstrapToken) {
   const {deviceToken,role} = first.payload.auth;
   assert.equal(role,'node');
   assert.ok(deviceToken);
-  const again = await connect({deviceToken});
+  const again = await connect({deviceToken}, {origin:'https://devices.example:443'});
   assert.ok(again.ok,again.error?.message);
   assert.equal(again.payload.auth.role,'node');
   const operator = first.payload.auth.deviceTokens?.find(t=>t.role==='operator');
   assert.ok(operator);
   assert.ok(!operator.scopes.includes('operator.admin'));
-  const chat = await connect({deviceToken:operator.deviceToken ?? operator.token},{},'operator',operator.scopes);
+  const chat = await connect({deviceToken:operator.deviceToken ?? operator.token},{origin:'https://devices.example'},'operator',operator.scopes);
   assert.ok(chat.ok,chat.error?.message);
   assert.ok(!chat.payload.auth.scopes.includes('operator.admin'));
-  console.log('Verified Android protocol pairing, node reconnect and limited operator over TLS');
+  console.log('Verified originless pairing, Windows-style Origin node reconnect, limited operator and spoof rejection over TLS');
 }

@@ -101,6 +101,26 @@ test('only a mapped device port enables the separate listener',()=>{
   assert.ok(!mapped.nginx.includes('listen 18790;'));
 });
 
+test('native origins are optional, exact, separate from HA, and safe for nginx interpolation',()=>{
+  const run = value => prepare(options,prefix,{gateway:{publicOrigin:value}},template,{'18791/tcp':18791}).nginx;
+  const mapping = nginx => nginx.match(/map \$http_origin \$device_origin_allowed \{[\s\S]*?\}/)?.[0];
+  const denied = mapping(run(undefined));
+  assert.ok(denied.includes('default 0;'));
+  assert.ok(denied.includes('"" 1;'));
+  for (const invalid of ['http://devices.example','https://ha.example','https://devices.example/path',
+    'https://devices.example:99999','https://devices.example;','https://devices.example:443',
+    'https://devices.example\n" evil 1;',null])
+    assert.equal(mapping(run(invalid)),denied);
+  const custom = mapping(run('https://devices.example:10000'));
+  assert.ok(custom.includes('"https://devices.example:10000" 1;'));
+  assert.ok(!custom.includes('"https://devices.example" 1;'));
+  const standard = mapping(run('https://devices.example'));
+  assert.ok(standard.includes('"https://devices.example" 1;'));
+  assert.ok(standard.includes('"https://devices.example:443" 1;'));
+  assert.ok(run('https://devices.example').includes('if ($device_origin_allowed = 0) { return 403; }'));
+  assert.ok(!run('https://devices.example').includes('@DEVICE_ORIGINS@'));
+});
+
 test('household controls use requester OAuth exclusively and fail closed without a listener',()=>{
   const {config}=generate();
   const service=config.mcp.servers.ha_household_assist;
