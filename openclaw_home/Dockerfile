@@ -1,4 +1,4 @@
-FROM ghcr.io/openclaw/openclaw:2026.12.26@sha256:3769edc15332de597516537340d26577b47ffdc10b39983243740467125272da
+FROM ghcr.io/openclaw/openclaw:2026.12.27@sha256:d79d3e568b873ffb5980f8938b0eb21cd9082bde30104c8d057a6143971e8033
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends nginx-light gh \
     && rm -rf /var/lib/apt/lists/*

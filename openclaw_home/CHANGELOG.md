@@ -1,5 +1,9 @@
 # Changelog
 
+## 3007.2026.12.27
+
+- Bundle OpenClaw 2026.12.27 (sha256:d79d3e568b87).
+
 ## 3007.2026.12.26
 
 - Bundle OpenClaw 2026.12.26 (sha256:3769edc15332).
